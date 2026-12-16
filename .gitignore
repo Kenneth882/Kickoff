@@ -1,0 +1,8 @@
+# Raw Kaggle downloads, see docs/adr/0002
+/datasets/
+# Built from them by data/build_footballers.py
+/data/footballers.json
+.env
+__pycache__/
+.DS_Store
+.vscode/

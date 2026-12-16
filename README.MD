@@ -44,7 +44,7 @@ A multiplayer soccer party draft game for the browser. 2–8 friends join a room
 | Live room state | In memory at first, Redis later |
 | Database | PostgreSQL for finished games and shareable results; live play never depends on it |
 | Front end | React with TypeScript |
-| Player data | EA FC 27 men's ratings, filtered to 80 overall and up (about 510 footballers), plus FC 26 reputation scores for fame |
+| Player data | EA FC 27 men's ratings, filtered to 80 overall and up (about 510 footballers), plus FC 26 reputation scores for fame and Transfermarkt facts for clues. Footballers are rated at their peak, and 87 legends and recent retirees are mixed in |
 | Pundit | An LLM API |
 
 ## Architecture
@@ -62,6 +62,7 @@ kickoff/
 ├── server/      # FastAPI app, WebSocket handlers, room manager
 ├── web/         # React front end
 ├── data/        # player dataset and cleaning scripts
+├── datasets/    # raw Kaggle downloads, not in git
 ├── tests/       # unit tests for the game package
 ├── docs/adr/    # decision records
 ├── GLOSSARY.md  # shared terms
@@ -133,4 +134,16 @@ If time runs short, perks are cut first, then the pundit.
 
 ## Getting started
 
-Setup instructions will be added once the first milestone is built.
+The game isn't playable yet, but you can build the footballer list. It needs Python 3 and nothing else.
+
+1. Download the three datasets from Kaggle and put these files in `datasets/`:
+
+   | Dataset | File in the download | Save as |
+   |---|---|---|
+   | [FC 27 ratings](https://www.kaggle.com/datasets/mikedpad/ea-sports-fc27-player-ratings) | `players.csv` | `players.csv` |
+   | [FC 26 player data](https://www.kaggle.com/datasets/rovnez/fc-26-fifa-26-player-data) | `FC26_20250921.csv` | `FC26_20250921.csv` |
+   | [Transfermarkt](https://www.kaggle.com/datasets/davidcariboo/player-scores) | `players.csv` | `transfermrkrplayers.csv` |
+   | Transfermarkt | `transfers.csv` | `transfers.csv` |
+
+2. Run `python3 data/build_footballers.py`, which writes `data/footballers.json`.
+3. Run the tests with `python3 -m unittest discover tests`.
