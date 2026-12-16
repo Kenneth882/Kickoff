@@ -1,0 +1,675 @@
+[
+ {
+  "id": 20801,
+  "name": "Cristiano Ronaldo",
+  "overall": 94,
+  "ratings": {
+   "pace": 90,
+   "shooting": 93,
+   "passing": 82,
+   "dribbling": 90,
+   "defending": 33,
+   "physicality": 80
+  },
+  "edition": "FIFA 18",
+  "positions": [
+   "ST",
+   "LW"
+  ]
+ },
+ {
+  "id": 158023,
+  "name": "Lionel Messi",
+  "overall": 94,
+  "ratings": {
+   "pace": 87,
+   "shooting": 92,
+   "passing": 92,
+   "dribbling": 96,
+   "defending": 39,
+   "physicality": 66
+  },
+  "edition": "FIFA 20",
+  "positions": [
+   "RW",
+   "ST",
+   "CM"
+  ]
+ },
+ {
+  "id": 167495,
+  "name": "Manuel Neuer",
+  "overall": 92,
+  "ratings": {
+   "diving": 89,
+   "handling": 90,
+   "kicking": 95,
+   "positioning": 91,
+   "reflexes": 89
+  },
+  "edition": "FIFA 17"
+ },
+ {
+  "id": 176580,
+  "name": "Luis Suárez",
+  "overall": 92,
+  "ratings": {
+   "pace": 82,
+   "shooting": 90,
+   "passing": 79,
+   "dribbling": 86,
+   "defending": 42,
+   "physicality": 79
+  },
+  "edition": "FIFA 17"
+ },
+ {
+  "id": 188545,
+  "name": "Robert Lewandowski",
+  "overall": 92,
+  "ratings": {
+   "pace": 78,
+   "shooting": 92,
+   "passing": 79,
+   "dribbling": 86,
+   "defending": 44,
+   "physicality": 82
+  },
+  "edition": "FIFA 22"
+ },
+ {
+  "id": 165153,
+  "name": "Karim Benzema",
+  "overall": 91,
+  "ratings": {
+   "pace": 80,
+   "shooting": 88,
+   "passing": 83,
+   "dribbling": 87,
+   "defending": 39,
+   "physicality": 78
+  },
+  "edition": "FIFA 23"
+ },
+ {
+  "id": 177003,
+  "name": "Luka Modrić",
+  "overall": 91,
+  "ratings": {
+   "pace": 76,
+   "shooting": 77,
+   "passing": 90,
+   "dribbling": 89,
+   "defending": 72,
+   "physicality": 67
+  },
+  "edition": "FIFA 19"
+ },
+ {
+  "id": 192985,
+  "name": "Kevin De Bruyne",
+  "overall": 91,
+  "ratings": {
+   "pace": 76,
+   "shooting": 86,
+   "passing": 93,
+   "dribbling": 88,
+   "defending": 64,
+   "physicality": 78
+  },
+  "edition": "FIFA 22"
+ },
+ {
+  "id": 193080,
+  "name": "De Gea",
+  "overall": 91,
+  "ratings": {
+   "diving": 90,
+   "handling": 84,
+   "kicking": 81,
+   "positioning": 88,
+   "reflexes": 94
+  },
+  "edition": "FIFA 19"
+ },
+ {
+  "id": 200389,
+  "name": "Jan Oblak",
+  "overall": 91,
+  "ratings": {
+   "diving": 87,
+   "handling": 92,
+   "kicking": 78,
+   "positioning": 90,
+   "reflexes": 89
+  },
+  "edition": "FIFA 21"
+ },
+ {
+  "id": 192448,
+  "name": "Marc-André ter Stegen",
+  "overall": 90,
+  "ratings": {
+   "diving": 88,
+   "handling": 85,
+   "kicking": 88,
+   "positioning": 88,
+   "reflexes": 90
+  },
+  "edition": "FIFA 20"
+ },
+ {
+  "id": 208722,
+  "name": "Sadio Mané",
+  "overall": 90,
+  "ratings": {
+   "pace": 94,
+   "shooting": 85,
+   "passing": 80,
+   "dribbling": 90,
+   "defending": 44,
+   "physicality": 76
+  },
+  "edition": "FIFA 21"
+ },
+ {
+  "id": 212831,
+  "name": "Alisson",
+  "overall": 90,
+  "ratings": {
+   "diving": 86,
+   "handling": 88,
+   "kicking": 85,
+   "positioning": 90,
+   "reflexes": 89
+  },
+  "edition": "FIFA 21"
+ },
+ {
+  "id": 215914,
+  "name": "N'Golo Kanté",
+  "overall": 90,
+  "ratings": {
+   "pace": 78,
+   "shooting": 66,
+   "passing": 75,
+   "dribbling": 82,
+   "defending": 87,
+   "physicality": 83
+  },
+  "edition": "FIFA 22"
+ },
+ {
+  "id": 184941,
+  "name": "Alexis Sánchez",
+  "overall": 89,
+  "ratings": {
+   "pace": 85,
+   "shooting": 85,
+   "passing": 80,
+   "dribbling": 88,
+   "defending": 40,
+   "physicality": 74
+  },
+  "edition": "FIFA 18",
+  "positions": [
+   "LW",
+   "ST"
+  ]
+ },
+ {
+  "id": 194765,
+  "name": "Antoine Griezmann",
+  "overall": 89,
+  "ratings": {
+   "pace": 86,
+   "shooting": 86,
+   "passing": 83,
+   "dribbling": 89,
+   "defending": 57,
+   "physicality": 70
+  },
+  "edition": "FIFA 19"
+ },
+ {
+  "id": 200104,
+  "name": "Son Heung Min",
+  "overall": 89,
+  "ratings": {
+   "pace": 88,
+   "shooting": 89,
+   "passing": 82,
+   "dribbling": 86,
+   "defending": 43,
+   "physicality": 69
+  },
+  "edition": "FIFA 22",
+  "positions": [
+   "LW",
+   "ST",
+   "CM"
+  ]
+ },
+ {
+  "id": 200145,
+  "name": "Casemiro",
+  "overall": 89,
+  "ratings": {
+   "pace": 63,
+   "shooting": 73,
+   "passing": 75,
+   "dribbling": 73,
+   "defending": 86,
+   "physicality": 90
+  },
+  "edition": "FIFA 21"
+ },
+ {
+  "id": 201024,
+  "name": "Kalidou Koulibaly",
+  "overall": 89,
+  "ratings": {
+   "pace": 71,
+   "shooting": 28,
+   "passing": 54,
+   "dribbling": 67,
+   "defending": 89,
+   "physicality": 87
+  },
+  "edition": "FIFA 20"
+ },
+ {
+  "id": 210257,
+  "name": "Ederson",
+  "overall": 89,
+  "ratings": {
+   "diving": 87,
+   "handling": 82,
+   "kicking": 93,
+   "positioning": 88,
+   "reflexes": 88
+  },
+  "edition": "FIFA 22"
+ },
+ {
+  "id": 211110,
+  "name": "Paulo Dybala",
+  "overall": 89,
+  "ratings": {
+   "pace": 85,
+   "shooting": 85,
+   "passing": 85,
+   "dribbling": 92,
+   "defending": 43,
+   "physicality": 62
+  },
+  "edition": "FIFA 19"
+ },
+ {
+  "id": 167948,
+  "name": "Hugo Lloris",
+  "overall": 88,
+  "ratings": {
+   "diving": 88,
+   "handling": 84,
+   "kicking": 68,
+   "positioning": 83,
+   "reflexes": 92
+  },
+  "edition": "FIFA 19"
+ },
+ {
+  "id": 183898,
+  "name": "Ángel Di María",
+  "overall": 88,
+  "ratings": {
+   "pace": 88,
+   "shooting": 79,
+   "passing": 84,
+   "dribbling": 88,
+   "defending": 49,
+   "physicality": 68
+  },
+  "edition": "FIFA 16"
+ },
+ {
+  "id": 186942,
+  "name": "İlkay Gündoğan",
+  "overall": 88,
+  "ratings": {
+   "pace": 65,
+   "shooting": 82,
+   "passing": 86,
+   "dribbling": 86,
+   "defending": 73,
+   "physicality": 72
+  },
+  "edition": "FC 24"
+ },
+ {
+  "id": 188350,
+  "name": "Marco Reus",
+  "overall": 88,
+  "ratings": {
+   "pace": 84,
+   "shooting": 87,
+   "passing": 85,
+   "dribbling": 87,
+   "defending": 46,
+   "physicality": 66
+  },
+  "edition": "FIFA 20"
+ },
+ {
+  "id": 188567,
+  "name": "Pierre-Emerick Aubameyang",
+  "overall": 88,
+  "ratings": {
+   "pace": 94,
+   "shooting": 85,
+   "passing": 75,
+   "dribbling": 80,
+   "defending": 37,
+   "physicality": 69
+  },
+  "edition": "FIFA 20"
+ },
+ {
+  "id": 190460,
+  "name": "Christian Eriksen",
+  "overall": 88,
+  "ratings": {
+   "pace": 74,
+   "shooting": 82,
+   "passing": 90,
+   "dribbling": 85,
+   "defending": 53,
+   "physicality": 63
+  },
+  "edition": "FIFA 20"
+ },
+ {
+  "id": 192505,
+  "name": "Romelu Lukaku",
+  "overall": 88,
+  "ratings": {
+   "pace": 84,
+   "shooting": 87,
+   "passing": 74,
+   "dribbling": 78,
+   "defending": 38,
+   "physicality": 83
+  },
+  "edition": "FIFA 22"
+ },
+ {
+  "id": 197781,
+  "name": "Isco",
+  "overall": 88,
+  "ratings": {
+   "pace": 74,
+   "shooting": 79,
+   "passing": 86,
+   "dribbling": 91,
+   "defending": 60,
+   "physicality": 62
+  },
+  "edition": "FIFA 19"
+ },
+ {
+  "id": 205452,
+  "name": "Antonio Rüdiger",
+  "overall": 88,
+  "ratings": {
+   "pace": 82,
+   "shooting": 55,
+   "passing": 73,
+   "dribbling": 67,
+   "defending": 86,
+   "physicality": 86
+  },
+  "edition": "FC 25"
+ },
+ {
+  "id": 210514,
+  "name": "João Cancelo",
+  "overall": 88,
+  "ratings": {
+   "pace": 85,
+   "shooting": 73,
+   "passing": 85,
+   "dribbling": 85,
+   "defending": 81,
+   "physicality": 73
+  },
+  "edition": "FIFA 23"
+ },
+ {
+  "id": 218667,
+  "name": "Bernardo Silva",
+  "overall": 88,
+  "ratings": {
+   "pace": 69,
+   "shooting": 78,
+   "passing": 86,
+   "dribbling": 92,
+   "defending": 61,
+   "physicality": 68
+  },
+  "edition": "FC 24"
+ },
+ {
+  "id": 186153,
+  "name": "Wojciech Szczęsny",
+  "overall": 87,
+  "ratings": {
+   "diving": 86,
+   "handling": 82,
+   "kicking": 73,
+   "positioning": 87,
+   "reflexes": 87
+  },
+  "edition": "FIFA 21"
+ },
+ {
+  "id": 189596,
+  "name": "Thomas Müller",
+  "overall": 87,
+  "ratings": {
+   "pace": 69,
+   "shooting": 84,
+   "passing": 84,
+   "dribbling": 79,
+   "defending": 56,
+   "physicality": 71
+  },
+  "edition": "FIFA 22"
+ },
+ {
+  "id": 209499,
+  "name": "Fabinho",
+  "overall": 87,
+  "ratings": {
+   "pace": 66,
+   "shooting": 69,
+   "passing": 78,
+   "dribbling": 77,
+   "defending": 85,
+   "physicality": 83
+  },
+  "edition": "FIFA 21"
+ },
+ {
+  "id": 212218,
+  "name": "Aymeric Laporte",
+  "overall": 87,
+  "ratings": {
+   "pace": 63,
+   "shooting": 50,
+   "passing": 72,
+   "dribbling": 68,
+   "defending": 88,
+   "physicality": 79
+  },
+  "edition": "FIFA 21"
+ },
+ {
+  "id": 216267,
+  "name": "Andrew Robertson",
+  "overall": 87,
+  "ratings": {
+   "pace": 84,
+   "shooting": 62,
+   "passing": 81,
+   "dribbling": 82,
+   "defending": 81,
+   "physicality": 77
+  },
+  "edition": "FIFA 21"
+ },
+ {
+  "id": 232656,
+  "name": "Theo Hernández",
+  "overall": 87,
+  "ratings": {
+   "pace": 95,
+   "shooting": 72,
+   "passing": 77,
+   "dribbling": 83,
+   "defending": 80,
+   "physicality": 84
+  },
+  "edition": "FC 24"
+ },
+ {
+  "id": 193301,
+  "name": "Alexandre Lacazette",
+  "overall": 86,
+  "ratings": {
+   "pace": 81,
+   "shooting": 86,
+   "passing": 76,
+   "dribbling": 85,
+   "defending": 41,
+   "physicality": 73
+  },
+  "edition": "FIFA 20"
+ },
+ {
+  "id": 198219,
+  "name": "Lorenzo Insigne",
+  "overall": 86,
+  "ratings": {
+   "pace": 87,
+   "shooting": 78,
+   "passing": 84,
+   "dribbling": 89,
+   "defending": 39,
+   "physicality": 48
+  },
+  "edition": "FIFA 22",
+  "positions": [
+   "LW",
+   "CM",
+   "ST"
+  ]
+ },
+ {
+  "id": 213345,
+  "name": "Kingsley Coman",
+  "overall": 86,
+  "ratings": {
+   "pace": 93,
+   "shooting": 79,
+   "passing": 80,
+   "dribbling": 88,
+   "defending": 30,
+   "physicality": 61
+  },
+  "edition": "FIFA 22"
+ },
+ {
+  "id": 222492,
+  "name": "Leroy Sané",
+  "overall": 86,
+  "ratings": {
+   "pace": 94,
+   "shooting": 80,
+   "passing": 82,
+   "dribbling": 87,
+   "defending": 37,
+   "physicality": 70
+  },
+  "edition": "FIFA 19"
+ },
+ {
+  "id": 232363,
+  "name": "Milan Škriniar",
+  "overall": 86,
+  "ratings": {
+   "pace": 70,
+   "shooting": 42,
+   "passing": 55,
+   "dribbling": 66,
+   "defending": 87,
+   "physicality": 82
+  },
+  "edition": "FIFA 22"
+ },
+ {
+  "id": 232411,
+  "name": "Christopher Nkunku",
+  "overall": 86,
+  "ratings": {
+   "pace": 87,
+   "shooting": 82,
+   "passing": 82,
+   "dribbling": 87,
+   "defending": 63,
+   "physicality": 68
+  },
+  "edition": "FIFA 23"
+ },
+ {
+  "id": 188377,
+  "name": "Kyle Walker",
+  "overall": 85,
+  "ratings": {
+   "pace": 91,
+   "shooting": 63,
+   "passing": 77,
+   "dribbling": 77,
+   "defending": 81,
+   "physicality": 82
+  },
+  "edition": "FIFA 22"
+ },
+ {
+  "id": 206517,
+  "name": "Jack Grealish",
+  "overall": 85,
+  "ratings": {
+   "pace": 76,
+   "shooting": 78,
+   "passing": 84,
+   "dribbling": 87,
+   "defending": 50,
+   "physicality": 70
+  },
+  "edition": "FC 24"
+ },
+ {
+  "id": 231677,
+  "name": "Marcus Rashford",
+  "overall": 85,
+  "ratings": {
+   "pace": 91,
+   "shooting": 82,
+   "passing": 78,
+   "dribbling": 84,
+   "defending": 42,
+   "physicality": 77
+  },
+  "edition": "FIFA 21"
+ }
+]
