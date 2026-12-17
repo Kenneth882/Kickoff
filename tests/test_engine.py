@@ -11,7 +11,7 @@ from game.footballer import Footballer
 from game.sample_pool import SAMPLE_POOL
 
 NAMES = ["Ana", "Ben", "Cai", "Dee", "Eli", "Fay", "Gus", "Hal"]
-SPEC_ORDER = ["GK", "LB", "CB", "CB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"]
+SPEC_ORDER = ["GK", "LB", "CB", "CB", "RB", "CM", "CM", "CM", "LW", "RW", "ST"]
 
 
 def assert_full_legal_squads(game, players):

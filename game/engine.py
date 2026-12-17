@@ -13,7 +13,7 @@ from typing import Literal
 from game.footballer import Footballer
 
 # One Round for each Position of the 4-3-3, in drafting order.
-POSITION_ORDER = ("GK", "LB", "CB", "CB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST")
+POSITION_ORDER = ("GK", "LB", "CB", "CB", "RB", "CM", "CM", "CM", "LW", "RW", "ST")
 MIN_PLAYERS = 2
 MAX_PLAYERS = 8
 
