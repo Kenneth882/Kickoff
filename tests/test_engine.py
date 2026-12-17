@@ -1,6 +1,7 @@
 """Tests play through the engine's four operations: start, submit, time_up, view."""
 
 import random
+from dataclasses import replace
 
 import pytest
 
@@ -55,7 +56,10 @@ def revealed(game):
 
 
 def picks(game):
-    return {player: squad[-1] for player, squad in game.view("Ana").squads.items()}
+    """Player -> Footballer, checked against the Squads they were added to."""
+    view = game.view("Ana")
+    assert view.picks == {player: squad[-1] for player, squad in view.squads.items()}
+    return view.picks
 
 
 def test_unopposed_claims_succeed_once_everyone_has_claimed():
@@ -69,7 +73,7 @@ def test_unopposed_claims_succeed_once_everyone_has_claimed():
 
 
 def test_contested_footballer_goes_to_a_random_claimant_and_losers_get_leftovers():
-    winners = set()
+    winners, leftovers = set(), set()
     for seed in range(30):
         game = start(seed=seed)
         claim_all(game, {"Ana": 2, "Ben": 2, "Cai": 3})
@@ -77,9 +81,10 @@ def test_contested_footballer_goes_to_a_random_claimant_and_losers_get_leftovers
         assert got["Cai"] == board[3]
         [winner] = [p for p in ("Ana", "Ben") if got[p] == board[2]]
         loser = "Ben" if winner == "Ana" else "Ana"
-        assert got[loser] in (board[1], board[4])
+        leftovers.add(next(n for n, f in board.items() if f == got[loser]))
         winners.add(winner)
     assert winners == {"Ana", "Ben"}
+    assert leftovers == {1, 4}
 
 
 def test_time_up_keeps_claims_made_and_gives_the_rest_leftovers():
@@ -202,13 +207,24 @@ def test_a_view_is_the_same_whatever_the_others_claimed():
     assert all(view == views[0] for view in views)
 
 
-def test_a_view_does_not_show_the_unnamed_board_anywhere():
-    game = start()
-    before = repr([game.view(p) for p in NAMES[:3]])
-    game.time_up()
-    for footballer in revealed(game).values():
-        assert footballer.name not in before
-        assert str(footballer) not in before
+def test_no_view_depends_on_who_is_on_the_board_before_the_reveal():
+    # Two Pools that differ only in what must stay hidden. If a view gave away
+    # any of it, in any field, the two Games would look different.
+    others = [Footballer(f.id + 1000, f"Other {f.name}", f.overall + 5, f.positions) for f in SAMPLE_POOL]
+    games = [start(), start(pool=others)]
+    for round_number in range(1, 12):
+        for next_to_claim in NAMES[:3]:
+            for player in NAMES[:3]:
+                views = [game.view(player) for game in games]
+                # Squads from earlier Rounds are public, so only check their size.
+                for view in views:
+                    assert {len(squad) for squad in view.squads.values()} == {round_number - 1}
+                hidden = [replace(view, squads={}) for view in views]
+                assert hidden[0] == hidden[1]
+            for game in games:
+                game.submit(next_to_claim, Claim(2))
+        for game in games:
+            game.time_up()
 
 
 def play_fixed_claims(seed):

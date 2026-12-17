@@ -26,11 +26,11 @@ def show_board(view: View) -> None:
 
 def show_reveal(view: View) -> None:
     print("\nThe Reveal")
-    owners = {squad[-1].id: player for player, squad in view.squads.items()}
+    picked_by = {pick.id: player for player, pick in view.picks.items()}
     for place in view.board:
         if place.footballer:
-            owner = owners.get(place.footballer.id, "nobody")
-            print(f"  {place.number}. {describe(place.footballer):<24} {owner}")
+            player = picked_by.get(place.footballer.id, "nobody")
+            print(f"  {place.number}. {describe(place.footballer):<24} {player}")
 
 
 def show_squads(view: View) -> None:

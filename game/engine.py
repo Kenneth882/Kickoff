@@ -50,6 +50,7 @@ class View:
     position_order: tuple[str, ...]
     board: tuple[BoardPlace, ...]
     my_claim: int | None
+    picks: dict[str, Footballer]  # this Round's, empty until the Reveal
     squads: dict[str, tuple[Footballer, ...]]
 
 
@@ -65,6 +66,7 @@ class Game:
         self._round = 0  # counts from 0 here, from 1 in views
         self._step: Step = "claim"
         self._claims: dict[str, int] = {}  # this Round's, by Player
+        self._picks: dict[str, Footballer] = {}  # this Round's, by Player
         self._squads: dict[str, list[Footballer]] = {p: [] for p in players}
 
     @classmethod
@@ -119,6 +121,7 @@ class Game:
                 for number, footballer in enumerate(self._boards[self._round], start=1)
             ),
             my_claim=self._claims.get(player),
+            picks=dict(self._picks),
             squads={p: tuple(squad) for p, squad in self._squads.items()},
         )
 
@@ -129,19 +132,21 @@ class Game:
     def _resolve_claims(self) -> None:
         """Give every Player their Pick, then move to the Reveal."""
         board = self._boards[self._round]
-        picks: dict[str, Footballer] = {}
+        won: dict[str, Footballer] = {}
         leftovers: list[Footballer] = []
         for number, footballer in enumerate(board, start=1):
             # In seat order, so who submitted first never affects the result.
             claimants = [p for p in self._players if self._claims.get(p) == number]
             if claimants:
                 # A random claimant wins until Closest Guess exists.
-                picks[self._rng.choice(claimants)] = footballer
+                won[self._rng.choice(claimants)] = footballer
             else:
                 leftovers.append(footballer)
         self._rng.shuffle(leftovers)
         for player in self._players:
-            self._squads[player].append(picks.get(player) or leftovers.pop())
+            pick = won.get(player) or leftovers.pop()
+            self._picks[player] = pick
+            self._squads[player].append(pick)
         self._step = "reveal"
 
     def _next_round(self) -> None:
@@ -150,6 +155,7 @@ class Game:
         else:
             self._round += 1
             self._claims = {}
+            self._picks = {}
             self._step = "claim"
 
 
