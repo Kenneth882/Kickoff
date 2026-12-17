@@ -14,6 +14,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from game.engine import MAX_PLAYERS, POSITION_ORDER
+from game.footballer import LOWEST_FAME
 
 DATA = Path(__file__).resolve().parent
 RAW = DATA.parent / "datasets"
@@ -28,7 +29,6 @@ TRANSFERMARKT_TRANSFERS = "transfers.csv"
 
 MIN_OVERALL = 80
 MIN_NAME_SCORE = 0.6
-LOWEST_FAME = 1  # FC 26 scores fame from 1 to 5
 
 # EA's position labels -> the positions of our 4-3-3.
 POSITIONS = {
@@ -215,9 +215,9 @@ def add_legends(current, legends):
     return sorted(footballers, key=lambda f: (-f["overall"], f["id"]))
 
 
-def build(raw=RAW, peaks=PEAKS, legends=LEGENDS):
+def build(raw=RAW, peaks_file=PEAKS, legends_file=LEGENDS):
     """The Pool, from a folder of raw files and the two hand-written ones."""
-    peaks = {str(p["id"]): p for p in json.loads(peaks.read_text(encoding="utf-8"))}
+    peaks = {str(p["id"]): p for p in json.loads(peaks_file.read_text(encoding="utf-8"))}
     pool = [
         r for r in read_csv(raw / FC27_PLAYERS)
         if r["gender"] == "Men's Football"
@@ -261,7 +261,7 @@ def build(raw=RAW, peaks=PEAKS, legends=LEGENDS):
                 r, fc26.get(r["player_id"]), peaks.get(r["player_id"]), tm, transfers[tm["player_id"]]
             )
         )
-    return add_legends(footballers, json.loads(legends.read_text(encoding="utf-8")))
+    return add_legends(footballers, json.loads(legends_file.read_text(encoding="utf-8")))
 
 
 def check_supply(footballers):
@@ -282,8 +282,8 @@ def check_supply(footballers):
         raise SystemExit(f"Too few Footballers for {MAX_PLAYERS} Players: {', '.join(too_few)}")
 
 
-def main(raw=RAW, peaks=PEAKS, legends=LEGENDS, output=OUTPUT):
-    footballers = build(raw, peaks, legends)
+def main(raw=RAW, peaks_file=PEAKS, legends_file=LEGENDS, output=OUTPUT):
+    footballers = build(raw, peaks_file, legends_file)
     check_supply(footballers)
     output.write_text(json.dumps(footballers, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     legend_count = sum(f["legend"] for f in footballers)

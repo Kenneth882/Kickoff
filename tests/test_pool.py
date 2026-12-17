@@ -68,7 +68,7 @@ def sources(tmp_path):
     (tmp_path / "peaks.json").write_text("[]")
     (tmp_path / "legends.json").write_text("[]")
     return {
-        "raw": tmp_path, "peaks": tmp_path / "peaks.json", "legends": tmp_path / "legends.json"
+        "raw": tmp_path, "peaks_file": tmp_path / "peaks.json", "legends_file": tmp_path / "legends.json"
     }
 
 
@@ -109,7 +109,7 @@ JUST_ENOUGH = {"GK": 8, "LB": 9, "CB": 18, "RB": 9, "CM": 26, "LW": 9, "RW": 8, 
 
 
 def test_the_build_reports_how_many_footballers_each_position_has(sources, tmp_path, capsys):
-    sources["legends"].write_text(json.dumps(made_up_legends(JUST_ENOUGH)))
+    sources["legends_file"].write_text(json.dumps(made_up_legends(JUST_ENOUGH)))
     main(**sources, output=tmp_path / "pool.json")
     report = capsys.readouterr().out.splitlines()
     assert "  GK: 9 (needs 9)" in report
@@ -117,7 +117,7 @@ def test_the_build_reports_how_many_footballers_each_position_has(sources, tmp_p
 
 
 def test_the_build_fails_if_a_position_has_too_few_for_8_players(sources, tmp_path):
-    sources["legends"].write_text(json.dumps(made_up_legends({**JUST_ENOUGH, "CB": 17})))
+    sources["legends_file"].write_text(json.dumps(made_up_legends({**JUST_ENOUGH, "CB": 17})))
     with pytest.raises(SystemExit, match="Too few Footballers for 8 Players: CB"):
         main(**sources, output=tmp_path / "pool.json")
     assert not (tmp_path / "pool.json").exists()
@@ -126,7 +126,7 @@ def test_the_build_fails_if_a_position_has_too_few_for_8_players(sources, tmp_pa
 def test_a_game_is_drafted_from_the_built_pool(sources, tmp_path):
     # Carlinhos can only be on one Board, so the Positions he shares need one to spare.
     enough = {**JUST_ENOUGH, "CM": 27, "RW": 9, "ST": 8}
-    sources["legends"].write_text(json.dumps(made_up_legends(enough)))
+    sources["legends_file"].write_text(json.dumps(made_up_legends(enough)))
     main(**sources, output=tmp_path / "pool.json")
     pool = load_pool(tmp_path / "pool.json")
 
@@ -137,7 +137,7 @@ def test_a_game_is_drafted_from_the_built_pool(sources, tmp_path):
 
 
 def test_the_facts_for_clues_reach_the_game(sources, tmp_path):
-    sources["legends"].write_text(json.dumps(made_up_legends(JUST_ENOUGH)))
+    sources["legends_file"].write_text(json.dumps(made_up_legends(JUST_ENOUGH)))
     main(**sources, output=tmp_path / "pool.json")
     pool = {f.name: f for f in load_pool(tmp_path / "pool.json")}
 
