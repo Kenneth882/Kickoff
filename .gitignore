@@ -6,3 +6,6 @@
 __pycache__/
 .DS_Store
 .vscode/
+.venv/
+.pytest_cache/
+.mypy_cache/

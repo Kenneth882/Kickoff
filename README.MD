@@ -2,7 +2,7 @@
 
 A multiplayer soccer party draft game for the browser. 2–8 friends join a room by code, build squads by competing over mystery footballers, then watch their teams play a simulated tournament. A full game takes 10–15 minutes and works on phones.
 
-> **Status:** planning. Nothing is built yet. This README is the project scope and roadmap.
+> **Status:** early. You can draft a Squad in the terminal from a made-up Pool. This README is also the project scope and roadmap.
 
 ## How a game works
 
@@ -59,6 +59,7 @@ A multiplayer soccer party draft game for the browser. 2–8 friends join a room
 ```
 kickoff/
 ├── game/        # pure game logic: draft, minigames, steals, perks, simulator, bots
+├── terminal/    # play in the terminal
 ├── server/      # FastAPI app, WebSocket handlers, room manager
 ├── web/         # React front end
 ├── data/        # player dataset and cleaning scripts
@@ -134,7 +135,19 @@ If time runs short, perks are cut first, then the pundit.
 
 ## Getting started
 
-The game isn't playable yet, but you can build the footballer list. It needs Python 3 and nothing else.
+You need [uv](https://docs.astral.sh/uv/), which installs everything else.
+
+```
+uv run python -m terminal.play --bots 3   # draft against 1 to 7 Bots
+uv run pytest                             # run the tests
+uv run mypy                               # check the types
+```
+
+Add `--seed 42` to replay a Game. The draft uses a small made-up Pool for now.
+
+### Building the real footballer list
+
+This needs Python 3 and nothing else.
 
 1. Download the three datasets from Kaggle and put these files in `datasets/`:
 
@@ -146,4 +159,3 @@ The game isn't playable yet, but you can build the footballer list. It needs Pyt
    | Transfermarkt | `transfers.csv` | `transfers.csv` |
 
 2. Run `python3 data/build_footballers.py`, which writes `data/footballers.json`.
-3. Run the tests with `python3 -m unittest discover tests`.
