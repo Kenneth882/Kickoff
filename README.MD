@@ -2,7 +2,7 @@
 
 A multiplayer soccer party draft game for the browser. 2–8 friends join a room by code, build squads by competing over mystery footballers, then watch their teams play a simulated tournament. A full game takes 10–15 minutes and works on phones.
 
-> **Status:** early. You can draft a Squad in the terminal from a made-up Pool. This README is also the project scope and roadmap.
+> **Status:** early. You can draft a Squad of real footballers in the terminal. This README is also the project scope and roadmap.
 
 ## How a game works
 
@@ -138,16 +138,15 @@ If time runs short, perks are cut first, then the pundit.
 You need [uv](https://docs.astral.sh/uv/), which installs everything else.
 
 ```
-uv run python -m terminal.play --bots 3   # draft against 1 to 7 Bots
+uv run python -m terminal.play --sample   # draft from a small made-up Pool
+uv run python -m terminal.play --bots 3   # draft real footballers against 1 to 7 Bots
 uv run pytest                             # run the tests
 uv run mypy                               # check the types
 ```
 
-Add `--seed 42` to replay a Game. The draft uses a small made-up Pool for now.
+Real footballers need the list below to be built first. Add `--seed 42` to replay a Game; a seed only gives the same Game with the same list.
 
 ### Building the real footballer list
-
-This needs Python 3 and nothing else.
 
 1. Download the three datasets from Kaggle and put these files in `datasets/`:
 
@@ -158,4 +157,4 @@ This needs Python 3 and nothing else.
    | [Transfermarkt](https://www.kaggle.com/datasets/davidcariboo/player-scores) | `players.csv` | `transfermrkrplayers.csv` |
    | Transfermarkt | `transfers.csv` | `transfers.csv` |
 
-2. Run `python3 data/build_footballers.py`, which writes `data/footballers.json`.
+2. Run `uv run python -m data.build_footballers`, which writes `data/footballers.json` and reports how many footballers each position has.

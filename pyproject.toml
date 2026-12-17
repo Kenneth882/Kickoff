@@ -16,5 +16,5 @@ testpaths = ["tests"]
 pythonpath = ["."]
 
 [tool.mypy]
-files = ["game", "terminal"]
+files = ["game", "terminal", "data/pool.py"]
 strict = true

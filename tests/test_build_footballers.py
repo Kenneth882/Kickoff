@@ -1,10 +1,8 @@
-import sys
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data"))
-
-from build_footballers import add_legends, at_peak, best_match, biggest_transfer, positions, ratings
+from data.build_footballers import (
+    add_legends, at_peak, best_match, biggest_transfer, positions, ratings
+)
 
 
 def transfer(date, fee):
