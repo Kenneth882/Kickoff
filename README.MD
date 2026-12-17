@@ -2,7 +2,7 @@
 
 A multiplayer soccer party draft game for the browser. 2–8 friends join a room by code, build squads by competing over mystery footballers, then watch their teams play a simulated tournament. A full game takes 10–15 minutes and works on phones.
 
-> **Status:** early. You can draft a Squad of real footballers in the terminal. This README is also the project scope and roadmap.
+> **Status:** early. You can draft a Squad of real footballers in the terminal, claiming them from clues. This README is also the project scope and roadmap.
 
 ## How a game works
 
