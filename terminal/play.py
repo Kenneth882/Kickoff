@@ -1,0 +1,94 @@
+"""Draft a Squad against Bots: uv run python -m terminal.play --bots 3
+
+This only shows views and submits actions. Every rule lives in game/engine.py.
+"""
+
+import argparse
+import random
+
+from game.bots import choose_action
+from game.engine import MAX_PLAYERS, MIN_PLAYERS, Claim, Game, InvalidAction, View
+from game.footballer import Footballer
+from game.sample_pool import SAMPLE_POOL
+
+YOU = "You"
+
+
+def describe(footballer: Footballer) -> str:
+    return f"{footballer.name} ({footballer.overall})"
+
+
+def show_board(view: View) -> None:
+    print(f"\nRound {view.round} of {len(view.position_order)}: {view.position}")
+    for place in view.board:
+        print(f"  {place.number}. ???")
+
+
+def show_reveal(view: View) -> None:
+    print("\nThe Reveal")
+    owners = {squad[-1].id: player for player, squad in view.squads.items()}
+    for place in view.board:
+        if place.footballer:
+            owner = owners.get(place.footballer.id, "nobody")
+            print(f"  {place.number}. {describe(place.footballer):<24} {owner}")
+
+
+def show_squads(view: View) -> None:
+    for player, squad in view.squads.items():
+        average = sum(f.overall for f in squad) / len(squad)
+        print(f"\n{player} (average {average:.1f})")
+        for position, footballer in zip(view.position_order, squad):
+            print(f"  {position:<4} {describe(footballer)}")
+
+
+def submit_your_claim(game: Game) -> None:
+    """Ask until the engine accepts a Claim, or stop if you skip."""
+    while answer := input("Claim a number (Enter to skip): ").strip():
+        try:
+            game.submit(YOU, Claim(int(answer)))
+            return
+        except InvalidAction as problem:
+            print(f"  {problem}.")
+        except ValueError:
+            print("  Type a number from the Board.")
+
+
+def play(bots: list[str], seed: int) -> None:
+    game = Game.start([YOU, *bots], SAMPLE_POOL, seed)
+    # Separate from the engine's generator, so Bots can't affect its randomness.
+    bot_rng = random.Random(f"bots {seed}")
+    print(f"Seed {seed}. Positions: {', '.join(game.view(YOU).position_order)}")
+
+    while (view := game.view(YOU)).step != "finished":
+        if view.step == "claim":
+            show_board(view)
+            for bot in bots:
+                if action := choose_action(game.view(bot), bot_rng):
+                    game.submit(bot, action)
+            submit_your_claim(game)
+            if game.view(YOU).step == "claim":  # you skipped
+                game.time_up()
+        else:
+            show_reveal(view)
+            input("Press Enter to continue ")
+            game.time_up()
+
+    print("\nFinal Squads")
+    show_squads(game.view(YOU))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Draft a Squad against Bots.")
+    bot_counts = range(MIN_PLAYERS - 1, MAX_PLAYERS)
+    parser.add_argument("--bots", type=int, default=3, choices=bot_counts, help="default: 3")
+    parser.add_argument("--seed", type=int, help="replay a Game by its seed")
+    args = parser.parse_args()
+    seed = random.randrange(1_000_000) if args.seed is None else args.seed
+    try:
+        play([f"Bot {n}" for n in range(1, args.bots + 1)], seed)
+    except (EOFError, KeyboardInterrupt):
+        print("\nGame abandoned.")
+
+
+if __name__ == "__main__":
+    main()
