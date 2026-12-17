@@ -5,18 +5,23 @@ import re
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from game.footballer import Footballer
 
+Fact = Literal[
+    "club", "nationality", "transfer_fee", "peak_value", "caps", "international_goals",
+    "birth_city", "birth_year", "height", "strongest_skill",
+]
 # The facts a casual fan can read. The others need more knowledge.
-EASIER_FACTS = frozenset({"club", "nationality", "transfer_fee", "peak_value"})
+EASIER_FACTS: frozenset[Fact] = frozenset({"club", "nationality", "transfer_fee", "peak_value"})
 
 
 @dataclass(frozen=True)
 class Clue:
     """One fact, as text for humans and as a value for Bots."""
 
-    fact: str
+    fact: Fact
     value: str | int
     text: str
 

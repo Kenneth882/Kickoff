@@ -131,7 +131,7 @@ class Game:
             board=tuple(
                 BoardPlace(number, clue, footballer if revealed else None)
                 for number, (clue, footballer) in enumerate(
-                    zip(self._clues[self._round], self._boards[self._round]), start=1
+                    zip(self._clues[self._round], self._boards[self._round], strict=True), start=1
                 )
             ),
             my_claim=self._claims.get(player),
