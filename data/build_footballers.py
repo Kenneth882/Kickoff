@@ -2,7 +2,7 @@
 and two hand-written files: legends.json (Footballers not in FC 27) and
 peaks.json (better ratings from earlier games for those who are).
 
-Run from anywhere: python3 data/build_footballers.py
+Run from the project folder: uv run python -m data.build_footballers
 Expects the raw CSV files in datasets/ (see the README).
 """
 
@@ -10,8 +10,10 @@ import csv
 import difflib
 import json
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
+
+from game.engine import MAX_PLAYERS, POSITION_ORDER
 
 DATA = Path(__file__).resolve().parent
 RAW = DATA.parent / "datasets"
@@ -26,6 +28,7 @@ TRANSFERMARKT_TRANSFERS = "transfers.csv"
 
 MIN_OVERALL = 80
 MIN_NAME_SCORE = 0.6
+LOWEST_FAME = 1  # FC 26 scores fame from 1 to 5
 
 # EA's position labels -> the positions of our 4-3-3.
 POSITIONS = {
@@ -76,8 +79,8 @@ PLAIN_LETTERS = str.maketrans(
 )
 
 
-def read_csv(filename):
-    with open(RAW / filename, encoding="utf-8-sig", newline="") as f:
+def read_csv(path):
+    with open(path, encoding="utf-8-sig", newline="") as f:
         yield from csv.DictReader(f)
 
 
@@ -88,6 +91,12 @@ def country(name):
 def number(text):
     """'35000000.000' -> 35000000, and blank -> None."""
     return int(float(text)) if text else None
+
+
+def age(birthdate, as_of):
+    """Full years between two dates like 2000-09-12."""
+    had_birthday = as_of[5:] >= birthdate[5:]
+    return int(as_of[:4]) - int(birthdate[:4]) - (not had_birthday)
 
 
 def positions(primary, alternates):
@@ -177,11 +186,12 @@ def to_footballer(ea, fc26, peak, tm, transfers):
         "league": ea["league"],
         "nationality": country(ea["nationality"]),
         "birthdate": ea["birthdate"],
+        "age": age(ea["birthdate"], ea["snapshot_date"]),
         "birth_city": tm["city_of_birth"].strip(),
         "birth_country": country(tm["country_of_birth"]),
         "height_cm": number(tm["height_in_cm"]),
         "foot": ea["preferred_foot"].lower(),
-        "fame": int(fc26["international_reputation"]) if fc26 else None,
+        "fame": int(fc26["international_reputation"]) if fc26 else LOWEST_FAME,
         "caps": number(tm["international_caps"]),
         "international_goals": number(tm["international_goals"]),
         "peak_value_eur": number(tm["highest_market_value_in_eur"]),
@@ -192,8 +202,11 @@ def to_footballer(ea, fc26, peak, tm, transfers):
 
 
 def add_legends(current, legends):
-    """One Pool of current Footballers and legends, best first."""
-    footballers = current + [{**f, "legend": True} for f in legends]
+    """One Pool of current Footballers and legends, best first.
+
+    Legends get no age: many have died, and they are rated as they were at their peak.
+    """
+    footballers = current + [{**f, "age": None, "legend": True} for f in legends]
     if len({f["id"] for f in footballers}) != len(footballers):
         raise SystemExit("Two Footballers share an id")
     people = {(f["birthdate"], frozenset(name_words(f["name"]))) for f in footballers}
@@ -202,20 +215,21 @@ def add_legends(current, legends):
     return sorted(footballers, key=lambda f: (-f["overall"], f["id"]))
 
 
-def build():
-    peaks = {str(p["id"]): p for p in json.loads(PEAKS.read_text(encoding="utf-8"))}
+def build(raw=RAW, peaks=PEAKS, legends=LEGENDS):
+    """The Pool, from a folder of raw files and the two hand-written ones."""
+    peaks = {str(p["id"]): p for p in json.loads(peaks.read_text(encoding="utf-8"))}
     pool = [
-        r for r in read_csv(FC27_PLAYERS)
+        r for r in read_csv(raw / FC27_PLAYERS)
         if r["gender"] == "Men's Football"
         and (int(r["overall_rating"]) >= MIN_OVERALL or r["player_id"] in peaks)
     ]
     unknown = peaks.keys() - {r["player_id"] for r in pool}
     if unknown:
         raise SystemExit("peaks.json has ids that are not in FC 27: " + ", ".join(sorted(unknown)))
-    fc26 = {r["player_id"]: r for r in read_csv(FC26_PLAYERS)}
+    fc26 = {r["player_id"]: r for r in read_csv(raw / FC26_PLAYERS)}
 
     born = defaultdict(list)
-    for r in read_csv(TRANSFERMARKT_PLAYERS):
+    for r in read_csv(raw / TRANSFERMARKT_PLAYERS):
         born[r["date_of_birth"][:10]].append(r)
 
     matches, unmatched = {}, []
@@ -235,7 +249,7 @@ def build():
         raise SystemExit("Two Footballers matched the same Transfermarkt player")
 
     transfers = defaultdict(list)
-    for t in read_csv(TRANSFERMARKT_TRANSFERS):
+    for t in read_csv(raw / TRANSFERMARKT_TRANSFERS):
         if t["player_id"] in wanted:
             transfers[t["player_id"]].append(t)
 
@@ -247,14 +261,33 @@ def build():
                 r, fc26.get(r["player_id"]), peaks.get(r["player_id"]), tm, transfers[tm["player_id"]]
             )
         )
-    return add_legends(footballers, json.loads(LEGENDS.read_text(encoding="utf-8")))
+    return add_legends(footballers, json.loads(legends.read_text(encoding="utf-8")))
 
 
-def main():
-    footballers = build()
-    OUTPUT.write_text(json.dumps(footballers, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    legends = sum(f["legend"] for f in footballers)
-    print(f"Wrote {len(footballers)} Footballers ({legends} legends) to {OUTPUT}")
+def check_supply(footballers):
+    """Print how many Footballers each Position has, and stop if any has too few.
+
+    Someone with several Positions counts for each, though he can only be on one
+    Board. So this is a minimum, and Game.start still refuses a Pool it can't deal.
+    """
+    supply = Counter(p for f in footballers for p in f["positions"])
+    too_few = []
+    print(f"Footballers for each Position, and how many {MAX_PLAYERS} Players need:")
+    for position, rounds in Counter(POSITION_ORDER).items():
+        needed = rounds * (MAX_PLAYERS + 1)  # a Board has one more than there are Players
+        print(f"  {position}: {supply[position]} (needs {needed})")
+        if supply[position] < needed:
+            too_few.append(position)
+    if too_few:
+        raise SystemExit(f"Too few Footballers for {MAX_PLAYERS} Players: {', '.join(too_few)}")
+
+
+def main(raw=RAW, peaks=PEAKS, legends=LEGENDS, output=OUTPUT):
+    footballers = build(raw, peaks, legends)
+    check_supply(footballers)
+    output.write_text(json.dumps(footballers, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    legend_count = sum(f["legend"] for f in footballers)
+    print(f"Wrote {len(footballers)} Footballers ({legend_count} legends) to {output}")
     for field in footballers[0]:
         missing = sum(f[field] in (None, "") for f in footballers)
         if missing:

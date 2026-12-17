@@ -5,7 +5,9 @@ This only shows views and submits actions. Every rule lives in game/engine.py.
 
 import argparse
 import random
+from collections.abc import Sequence
 
+from data.pool import load_pool
 from game.bots import choose_action
 from game.engine import MAX_PLAYERS, MIN_PLAYERS, Claim, Game, InvalidAction, View
 from game.footballer import Footballer
@@ -30,7 +32,7 @@ def show_reveal(view: View) -> None:
     for place in view.board:
         if place.footballer:
             player = picked_by.get(place.footballer.id, "nobody")
-            print(f"  {place.number}. {describe(place.footballer):<24} {player}")
+            print(f"  {place.number}. {describe(place.footballer):<32} {player}")
 
 
 def show_squads(view: View) -> None:
@@ -53,8 +55,8 @@ def submit_your_claim(game: Game) -> None:
             print("  Type a number from the Board.")
 
 
-def play(bots: list[str], seed: int) -> None:
-    game = Game.start([YOU, *bots], SAMPLE_POOL, seed)
+def play(bots: list[str], pool: Sequence[Footballer], seed: int) -> None:
+    game = Game.start([YOU, *bots], pool, seed)
     # Separate from the engine's generator, so Bots can't affect its randomness.
     bot_rng = random.Random(f"bots {seed}")
     print(f"Seed {seed}. Positions: {', '.join(game.view(YOU).position_order)}")
@@ -82,10 +84,20 @@ def main() -> None:
     bot_counts = range(MIN_PLAYERS - 1, MAX_PLAYERS)
     parser.add_argument("--bots", type=int, default=3, choices=bot_counts, help="default: 3")
     parser.add_argument("--seed", type=int, help="replay a Game by its seed")
+    parser.add_argument("--sample", action="store_true", help="use a small made-up Pool")
     args = parser.parse_args()
+    try:
+        pool = SAMPLE_POOL if args.sample else load_pool()
+    except FileNotFoundError:
+        parser.exit(
+            1,
+            "The Pool hasn't been built yet. See the README to build it with\n"
+            "  uv run python -m data.build_footballers\n"
+            "or add --sample to play with made-up Footballers.\n",
+        )
     seed = random.randrange(1_000_000) if args.seed is None else args.seed
     try:
-        play([f"Bot {n}" for n in range(1, args.bots + 1)], seed)
+        play([f"Bot {n}" for n in range(1, args.bots + 1)], pool, seed)
     except (EOFError, KeyboardInterrupt):
         print("\nGame abandoned.")
 
