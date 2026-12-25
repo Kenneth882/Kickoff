@@ -339,6 +339,7 @@ def test_a_missing_fact_never_gets_a_clue():
 
 def test_zero_is_a_known_fact():
     outfield, _ = clues_seen({**UNKNOWN, "caps": 0})
+    #checks if international caps is zero, it should still be a clue or if it is unknown, it should not be a clue
     assert outfield == {"International caps: 0"}
 
 
