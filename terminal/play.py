@@ -14,6 +14,7 @@ from game.footballer import Footballer
 from game.sample_pool import SAMPLE_POOL
 
 YOU = "You"
+MYSTERY = "??? (Mystery Footballer)"
 
 
 def describe(footballer: Footballer) -> str:
@@ -23,7 +24,7 @@ def describe(footballer: Footballer) -> str:
 def show_board(view: View) -> None:
     print(f"\nRound {view.round} of {len(view.position_order)}: {view.position}")
     for place in view.board:
-        print(f"  {place.number}. ???")
+        print(f"  {place.number}. {place.clue.text if place.clue else MYSTERY}")
 
 
 def show_reveal(view: View) -> None:

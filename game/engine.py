@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from game.clues import Clue, deal_clues, possible_clues
 from game.footballer import Footballer
 
 # One Round for each Position of the 4-3-3, in drafting order.
@@ -36,6 +37,7 @@ class BoardPlace:
     """One numbered place on the Board. Who is there stays None until the Reveal."""
 
     number: int
+    clue: Clue | None  # None for the Mystery Footballer
     footballer: Footballer | None
 
 
@@ -58,10 +60,15 @@ class Game:
     """Create one with Game.start, not by calling Game directly."""
 
     def __init__(
-        self, players: tuple[str, ...], boards: list[list[Footballer]], rng: random.Random
+        self,
+        players: tuple[str, ...],
+        boards: list[list[Footballer]],
+        clues: list[list[Clue | None]],
+        rng: random.Random,
     ) -> None:
         self._players = players
         self._boards = boards
+        self._clues = clues  # in the same order as the Boards
         self._rng = rng
         self._round = 0  # counts from 0 here, from 1 in views
         self._step: Step = "claim"
@@ -78,8 +85,13 @@ class Game:
             raise ValueError("Two Players have the same name")
         if len({f.id for f in pool}) != len(pool):
             raise ValueError("The same Footballer is in the Pool twice")
+        for footballer in pool:
+            if not possible_clues(footballer):
+                raise ValueError(f"There is no Clue for {footballer.name}")
         rng = random.Random(seed)
-        return cls(tuple(players), _deal_boards(pool, len(players) + 1, rng), rng)
+        boards = _deal_boards(pool, len(players) + 1, rng)
+        clues = [deal_clues(board, rng) for board in boards]
+        return cls(tuple(players), boards, clues, rng)
 
     def submit(self, player: str, action: Claim) -> None:
         """Take one Player's action. The step ends once everyone has acted."""
@@ -117,8 +129,10 @@ class Game:
             position=POSITION_ORDER[self._round],
             position_order=POSITION_ORDER,
             board=tuple(
-                BoardPlace(number, footballer if revealed else None)
-                for number, footballer in enumerate(self._boards[self._round], start=1)
+                BoardPlace(number, clue, footballer if revealed else None)
+                for number, (clue, footballer) in enumerate(
+                    zip(self._clues[self._round], self._boards[self._round], strict=True), start=1
+                )
             ),
             my_claim=self._claims.get(player),
             picks=dict(self._picks),

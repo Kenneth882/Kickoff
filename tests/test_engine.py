@@ -7,7 +7,7 @@ import pytest
 
 from game.bots import choose_action
 from game.engine import Claim, Game, InvalidAction
-from game.footballer import Footballer
+from game.footballer import Footballer, Transfer
 from game.sample_pool import SAMPLE_POOL
 
 NAMES = ["Ana", "Ben", "Cai", "Dee", "Eli", "Fay", "Gus", "Hal"]
@@ -153,8 +153,9 @@ def test_only_players_in_the_game_have_a_view():
         (["Ana", "Ana"], SAMPLE_POOL),
         (NAMES[:8], SAMPLE_POOL[:-1]),  # one ST short
         (NAMES[:2], [*SAMPLE_POOL, SAMPLE_POOL[0]]),
+        (NAMES[:2], [*SAMPLE_POOL, Footballer(900, "Nobody", 85, ("ST",))]),
     ],
-    ids=["too few", "too many", "same name", "small Pool", "same Footballer"],
+    ids=["too few", "too many", "same name", "small Pool", "same Footballer", "no facts"],
 )
 def test_a_game_that_could_not_be_played_does_not_start(players, pool):
     with pytest.raises(ValueError):
@@ -164,7 +165,9 @@ def test_a_game_that_could_not_be_played_does_not_start(players, pool):
 def test_early_boards_leave_enough_footballers_for_scarcer_positions():
     # The only three STs can also play GK, the first Position drafted.
     pool = [f for f in SAMPLE_POOL if "ST" not in f.positions]
-    pool += [Footballer(900 + i, f"Both {i}", 85, ("GK", "ST")) for i in range(3)]
+    pool += [
+        Footballer(900 + i, f"Both {i}", 85, ("GK", "ST"), nationality="Spain") for i in range(3)
+    ]
     for seed in range(30):
         game = start(count=2, seed=seed, pool=pool)
         while game.view("Ana").step != "finished":
@@ -210,7 +213,11 @@ def test_a_view_is_the_same_whatever_the_others_claimed():
 def test_no_view_depends_on_who_is_on_the_board_before_the_reveal():
     # Two Pools that differ only in what must stay hidden. If a view gave away
     # any of it, in any field, the two Games would look different.
-    others = [Footballer(f.id + 1000, f"Other {f.name}", f.overall + 5, f.positions) for f in SAMPLE_POOL]
+    # The facts Clues are built from stay the same, so the Clues must too.
+    others = [
+        replace(f, id=f.id + 1000, name=f"Other {f.name}", overall=f.overall + 5)
+        for f in SAMPLE_POOL
+    ]
     games = [start(), start(pool=others)]
     for round_number in range(1, 12):
         for next_to_claim in NAMES[:3]:
@@ -255,3 +262,139 @@ def test_bots_play_whole_games_from_their_views_alone(count):
             assert choose_action(game.view("Ana"), rng) is None
             game.time_up()
         assert_full_legal_squads(game, NAMES[:count])
+
+
+def play_boards(count=3, seed=1, pool=SAMPLE_POOL):
+    """Let a Game run, giving for each Round the view before the Reveal and the Board after it."""
+    game = start(count, seed, pool)
+    while game.view("Ana").step != "finished":
+        before = game.view("Ana")
+        game.time_up()
+        yield before, revealed(game)
+        game.time_up()
+
+
+@pytest.mark.parametrize("count", range(2, 9))
+def test_every_board_has_one_mystery_footballer_and_a_clue_for_everyone_else(count):
+    mystery_numbers = set()
+    for seed in range(20):
+        for view, _ in play_boards(count, seed):
+            [mystery] = [place.number for place in view.board if place.clue is None]
+            mystery_numbers.add(mystery)
+            assert all(place.clue.text for place in view.board if place.number != mystery)
+    assert mystery_numbers == set(range(1, count + 2))
+
+
+def test_all_players_see_the_same_clues_and_they_stay_at_the_reveal():
+    game = start(count=4)
+    while game.view("Ana").step != "finished":
+        clues = [place.clue for place in game.view("Ana").board]
+        for _ in ("claim", "reveal"):
+            for player in NAMES[:4]:
+                assert [place.clue for place in game.view(player).board] == clues
+            game.time_up()
+
+
+FACTS = {
+    "club": "Rovers", "nationality": "Spain", "birth_city": "Vigo", "birthdate": "1998-03-24",
+    "height_cm": 181, "caps": 27, "international_goals": 6, "peak_value_eur": 14_000_000,
+    "biggest_transfer": Transfer(57_700_000, "Town", "Rovers", 2021),
+    "ratings": {"pace": 80, "shooting": 91, "passing": 70}, "legend": False,
+}
+UNKNOWN = {**dict.fromkeys(FACTS), "ratings": {}, "legend": False}
+
+
+def clues_seen(facts):
+    """Every Clue text shown at outfield Positions, and at GK, when everyone has these facts."""
+    pool = [replace(f, **facts) for f in SAMPLE_POOL]
+    outfield, goalkeeper = set(), set()
+    for seed in range(30):
+        for view, _ in play_boards(seed=seed, pool=pool):
+            texts = {place.clue.text for place in view.board if place.clue}
+            (goalkeeper if view.position == "GK" else outfield).update(texts)
+    return outfield, goalkeeper
+
+
+def test_clues_state_the_facts_in_the_data():
+    outfield, _ = clues_seen(FACTS)
+    assert outfield == {
+        "Plays for Rovers",
+        "Nationality: Spain",
+        "Biggest transfer: €57.7m to Rovers",
+        "Peak market value: €14m",
+        "International caps: 27",
+        "International goals: 6",
+        "Birthplace: Vigo",
+        "Year of birth: 1998",
+        "Height: 181 cm",
+        "Strongest skill: shooting",
+    }
+
+
+def test_a_missing_fact_never_gets_a_clue():
+    for known, text in [("caps", "International caps: 27"), ("birth_city", "Birthplace: Vigo")]:
+        outfield, goalkeeper = clues_seen({**UNKNOWN, known: FACTS[known]})
+        assert outfield == goalkeeper == {text}
+
+
+def test_zero_is_a_known_fact():
+    outfield, _ = clues_seen({**UNKNOWN, "caps": 0})
+    #checks if international caps is zero, it should still be a clue or if it is unknown, it should not be a clue
+    assert outfield == {"International caps: 0"}
+
+
+def test_goalkeepers_get_clues_about_goalkeeping_and_not_goals():
+    _, goalkeeper = clues_seen({**FACTS, "ratings": {"diving": 80, "handling": 85, "reflexes": 91}})
+    assert "Strongest skill: reflexes" in goalkeeper
+    assert not any("goals" in text for text in goalkeeper)
+
+
+def test_two_equally_strong_skills_give_no_clue():
+    outfield, _ = clues_seen({**UNKNOWN, "caps": 27, "ratings": {"pace": 91, "shooting": 91}})
+    assert outfield == {"International caps: 27"}
+
+
+def test_a_legend_played_for_his_club():
+    outfield, _ = clues_seen({**UNKNOWN, "club": "Rovers", "legend": True})
+    assert outfield == {"Played for Rovers"}
+
+
+def test_no_clue_contains_the_footballers_name():
+    facts = {**UNKNOWN, "name": "José Vigo", "nationality": "Spain", "club": "San Jose",
+             "birth_city": "Vigo"}
+    outfield, goalkeeper = clues_seen(facts)
+    assert outfield == goalkeeper == {"Nationality: Spain"}
+
+
+# The ones a casual fan can read. The others need more knowledge.
+EASIER = ("Plays for", "Nationality", "Biggest transfer", "Peak market value")
+
+
+@pytest.mark.parametrize("count", range(2, 9))
+def test_every_board_mixes_easier_and_harder_clues(count):
+    pool = [replace(f, **FACTS) for f in SAMPLE_POOL]
+    for seed in range(20):
+        for view, _ in play_boards(count, seed, pool):
+            easier = [place.clue.text.startswith(EASIER) for place in view.board if place.clue]
+            assert abs(easier.count(True) - easier.count(False)) <= 1
+
+
+def test_bots_usually_claim_the_most_promising_clue_but_not_always():
+    claims = []
+    for seed in range(300):
+        # Everyone is a star or a nobody, and the Clue says which.
+        pool = [replace(f, **{**UNKNOWN, "caps": 120 if f.id % 3 == 0 else 2}) for f in SAMPLE_POOL]
+        view = start(seed=seed, pool=pool).view("Ana")
+        caps = {p.number: p.clue.value for p in view.board if p.clue}
+        if set(caps.values()) == {2, 120}:
+            claims.append(caps.get(choose_action(view, random.Random(seed)).number))
+    assert 0.6 < claims.count(120) / len(claims) < 0.95
+
+
+def test_bots_sometimes_gamble_on_the_mystery_footballer():
+    gambles = 0
+    for seed in range(300):
+        view = start(seed=seed).view("Ana")
+        number = choose_action(view, random.Random(seed)).number
+        gambles += view.board[number - 1].clue is None
+    assert 10 < gambles < 150
