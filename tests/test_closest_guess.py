@@ -206,6 +206,23 @@ def test_no_contest_view_depends_on_who_the_footballer_is():
             assert views[0] == views[1]
 
 
+
+def test_no_question_depends_on_the_contested_footballers_answer():
+    # Each fact moves one place along the Pool, so every answer is someone else's
+    # but each fact's lowest and highest stay the same. A range built around the
+    # contested Footballer's own answer would differ between the two Games.
+    fields = ("height_cm", "birthdate", "caps", "international_goals", "peak_value_eur",
+              "biggest_transfer")
+    moved = [
+        replace(f, **{field: getattr(FULL_POOL[i - 1], field) for field in fields})
+        for i, f in enumerate(FULL_POOL)
+    ]
+    for seed in range(30):
+        games = [start(seed=seed, pool=FULL_POOL), start(seed=seed, pool=moved)]
+        for game in games:
+            claim_all(game, {"Ana": 2, "Ben": 2, "Cai": 3})
+        assert games[0].view("Ana").contest == games[1].view("Ana").contest
+
 def test_contests_in_one_round_run_at_the_same_time():
     game = start(count=5)
     claim_all(game, {"Ana": 1, "Ben": 1, "Cai": 2, "Dee": 2, "Eli": 3})

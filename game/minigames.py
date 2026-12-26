@@ -6,9 +6,11 @@ it is each Minigame's own function; the rest is this interface.
 """
 
 import random
+from collections.abc import Callable, Collection
 from typing import Protocol
 
 from game.closest_guess import ClosestGuessView
+from game.footballer import Footballer
 
 # What a Player in a Minigame sees of it. A new Minigame adds its own view here.
 MinigameView = ClosestGuessView
@@ -32,3 +34,8 @@ class Minigame(Protocol):
 
     def view(self, player: str) -> MinigameView:
         """What one of its Players may know about it."""
+
+
+# Sets up a Contest from the Board number, its Players, the Footballer and the facts they
+# have been shown. The engine holds one of these, so it never knows which Minigame it runs.
+ContestSetUp = Callable[[int, tuple[str, ...], Footballer, Collection[str], random.Random], Minigame]

@@ -12,17 +12,15 @@ from typing import Literal
 
 from game.actions import Action, Claim, Guess, InvalidAction
 from game.boards import deal_boards
-from game.closest_guess import ClosestGuess, Ranges, question_ranges
+from game.closest_guess import contest_set_up
 from game.clues import Clue, deal_clues, possible_clues
 from game.footballer import Footballer
-from game.minigames import Minigame, MinigameView
+from game.minigames import ContestSetUp, Minigame, MinigameView
 
 # One Round for each Position of the 4-3-3, in drafting order.
 POSITION_ORDER = ("GK", "LB", "CB", "CB", "RB", "CM", "CM", "CM", "LW", "RW", "ST")
 MIN_PLAYERS = 2
 MAX_PLAYERS = 8
-# The Minigame that settles Contests. Another one with the same set_up could replace it.
-CONTEST_MINIGAME = ClosestGuess
 
 Step = Literal["claim", "contest", "reveal", "finished"]
 
@@ -62,13 +60,13 @@ class Game:
         players: tuple[str, ...],
         boards: list[list[Footballer]],
         clues: list[list[Clue | None]],
-        ranges: Ranges,
+        set_up_contest: ContestSetUp,
         rng: random.Random,
     ) -> None:
         self._players = players
         self._boards = boards
         self._clues = clues  # in the same order as the Boards
-        self._ranges = ranges  # of the answers in Closest Guess
+        self._set_up_contest = set_up_contest
         self._rng = rng
         self._round = 0  # counts from 0 here, from 1 in views
         self._step: Step = "claim"
@@ -90,10 +88,12 @@ class Game:
         for footballer in pool:
             if not possible_clues(footballer):
                 raise ValueError(f"There is no Clue for {footballer.name}")
+        # The only place the engine names the Minigame that settles Contests.
+        set_up_contest = contest_set_up(pool)
         rng = random.Random(seed)
         boards = deal_boards(pool, POSITION_ORDER, len(players) + 1, rng)
         clues = [deal_clues(board, rng) for board in boards]
-        return cls(tuple(players), boards, clues, question_ranges(pool), rng)
+        return cls(tuple(players), boards, clues, set_up_contest, rng)
 
     def submit(self, player: str, action: Action) -> None:
         """Take one Player's action. The step ends once everyone needed has acted."""
@@ -174,8 +174,8 @@ class Game:
             elif claimants:
                 clue = self._clues[self._round][number - 1]
                 known = {clue.fact} if clue else set()
-                self._contests[number] = CONTEST_MINIGAME.set_up(
-                    number, claimants, footballer, known, self._ranges, self._rng
+                self._contests[number] = self._set_up_contest(
+                    number, claimants, footballer, known, self._rng
                 )
         if self._contests:
             self._step = "contest"

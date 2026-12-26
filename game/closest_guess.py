@@ -7,11 +7,12 @@ of that fact across the whole Pool, so the true answer is always inside it.
 
 import math
 import random
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, get_args
 
 from game.actions import Guess, InvalidAction
+from game.clues import Fact
 from game.footballer import Footballer
 
 QuestionFact = Literal[
@@ -27,7 +28,7 @@ _QUESTIONS: dict[QuestionFact, str] = {
     "peak_value": "What was his peak market value, in millions of euros?",
     "transfer_fee": "What was his biggest transfer fee, in millions of euros?",
 }
-Ranges = Mapping[QuestionFact, tuple[int, int]]
+_Ranges = Mapping[QuestionFact, tuple[int, int]]
 
 
 @dataclass(frozen=True)
@@ -50,7 +51,33 @@ class ClosestGuessView:
     my_guess: int | None
 
 
-def question_ranges(pool: Sequence[Footballer]) -> dict[QuestionFact, tuple[int, int]]:
+def contest_set_up(
+    pool: Sequence[Footballer],
+) -> Callable[[int, tuple[str, ...], Footballer, Collection[str], random.Random], "ClosestGuess"]:
+    """How to set up a Contest in a Game with this Pool, so the engine never sees the ranges.
+
+    Raises ValueError if some Footballer's Clue could leave nothing to ask about him,
+    so that a Game fails before it starts and never in the middle.
+    """
+    ranges = _question_ranges(pool)
+    for footballer in pool:
+        for clue_fact in get_args(Fact):  # whichever one his Clue shows
+            if not _askable(footballer, {clue_fact}, ranges):
+                raise ValueError(f"A Clue could leave no question to ask about {footballer.name}")
+
+    def set_up(
+        number: int,
+        players: tuple[str, ...],
+        footballer: Footballer,
+        known_facts: Collection[str],
+        rng: random.Random,
+    ) -> ClosestGuess:
+        return ClosestGuess.set_up(number, players, footballer, known_facts, ranges, rng)
+
+    return set_up
+
+
+def _question_ranges(pool: Sequence[Footballer]) -> dict[QuestionFact, tuple[int, int]]:
     """The lowest and highest answer to each question across the Pool, as whole numbers."""
     ranges: dict[QuestionFact, tuple[int, int]] = {}
     for fact in _QUESTIONS:
@@ -79,15 +106,12 @@ class ClosestGuess:
         players: tuple[str, ...],
         footballer: Footballer,
         known_facts: Collection[str],
-        ranges: Ranges,
+        ranges: _Ranges,
         rng: random.Random,
     ) -> "ClosestGuess":
         """A Contest about something true of him that none of its Players has been shown."""
-        askable = [
-            fact for fact in _QUESTIONS
-            if fact not in known_facts and fact in ranges and _answer(footballer, fact) is not None
-        ]
-        fact = rng.choice(askable)  # never empty: his overall is never shown before the Reveal
+        # Never empty: contest_set_up checked that no Clue could use up every question.
+        fact = rng.choice(_askable(footballer, known_facts, ranges))
         low, high = ranges[fact]
         answer = _answer(footballer, fact)
         assert answer is not None
@@ -123,6 +147,16 @@ class ClosestGuess:
         return ClosestGuessView(
             self._number, self._players, self._question, self._guesses.get(player)
         )
+
+
+def _askable(
+    footballer: Footballer, known_facts: Collection[str], ranges: _Ranges
+) -> list[QuestionFact]:
+    """The questions that could be asked about him, given what has been shown."""
+    return [
+        fact for fact in _QUESTIONS
+        if fact not in known_facts and fact in ranges and _answer(footballer, fact) is not None
+    ]
 
 
 def _answer(footballer: Footballer, fact: QuestionFact) -> float | None:
