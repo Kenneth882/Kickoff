@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from game.boards import deal_boards
 from game.clues import Clue, deal_clues, possible_clues
 from game.footballer import Footballer
 
@@ -89,7 +90,7 @@ class Game:
             if not possible_clues(footballer):
                 raise ValueError(f"There is no Clue for {footballer.name}")
         rng = random.Random(seed)
-        boards = _deal_boards(pool, len(players) + 1, rng)
+        boards = deal_boards(pool, POSITION_ORDER, len(players) + 1, rng)
         clues = [deal_clues(board, rng) for board in boards]
         return cls(tuple(players), boards, clues, rng)
 
@@ -171,29 +172,3 @@ class Game:
             self._claims = {}
             self._picks = {}
             self._step = "claim"
-
-
-def _deal_boards(
-    pool: Sequence[Footballer], size: int, rng: random.Random
-) -> list[list[Footballer]]:
-    """One Board per Round, with no Footballer on two of them.
-
-    Scarce Positions are dealt first, so that a Footballer with several
-    Positions isn't used up where there are plenty of others.
-    """
-
-    def supply(round_: int) -> float:
-        position = POSITION_ORDER[round_]
-        able = sum(position in f.positions for f in pool)
-        return able / POSITION_ORDER.count(position)
-
-    boards: dict[int, list[Footballer]] = {}
-    used: set[int] = set()
-    for round_ in sorted(range(len(POSITION_ORDER)), key=supply):
-        position = POSITION_ORDER[round_]
-        eligible = [f for f in pool if position in f.positions and f.id not in used]
-        if len(eligible) < size:
-            raise ValueError(f"The Pool has too few Footballers for {position}")
-        boards[round_] = rng.sample(eligible, size)
-        used.update(f.id for f in boards[round_])
-    return [boards[round_] for round_ in range(len(POSITION_ORDER))]

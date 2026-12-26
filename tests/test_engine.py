@@ -381,13 +381,15 @@ def test_every_board_mixes_easier_and_harder_clues(count):
 
 def test_bots_usually_claim_the_most_promising_clue_but_not_always():
     claims = []
-    for seed in range(300):
-        # Everyone is a star or a nobody, and the Clue says which.
-        pool = [replace(f, **{**UNKNOWN, "caps": 120 if f.id % 3 == 0 else 2}) for f in SAMPLE_POOL]
+    # Everyone is a star or a nobody, and the Clue says which.
+    pool = [replace(f, **{**UNKNOWN, "caps": 120 if f.id % 3 == 0 else 2}) for f in SAMPLE_POOL]
+    for seed in range(1000):
         view = start(seed=seed, pool=pool).view("Ana")
         caps = {p.number: p.clue.value for p in view.board if p.clue}
-        if set(caps.values()) == {2, 120}:
-            claims.append(caps.get(choose_action(view, random.Random(seed)).number))
+        # Only Boards with one promising Clue, so the rate is the Bot's and not the Board's.
+        if list(caps.values()).count(120) == 1 and 2 in caps.values():
+            # The Bot's own seed: sharing the Game's would tie its judgement to the deal.
+            claims.append(caps.get(choose_action(view, random.Random(-1 - seed)).number))
     assert 0.6 < claims.count(120) / len(claims) < 0.95
 
 
