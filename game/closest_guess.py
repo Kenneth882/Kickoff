@@ -50,8 +50,7 @@ class ClosestGuessView:
     players: tuple[str, ...]
     question: Question  # with this Player's own range, narrower after a Hint
     my_guess: int | None
-    hinted: bool  # whether this Player has used a Hint here
-    can_hint: bool  # whether a Hint would do anything for this Player now
+    full_question: Question  # with the range everyone started from
 
 
 def contest_set_up(
@@ -142,11 +141,11 @@ class ClosestGuess:
             raise InvalidAction("You have already guessed")
         if player in self._hinted:
             raise InvalidAction("You have already used a Hint in this Contest")
-        if not self._can_hint(player):
+        if not self.can_hint(player):
             raise InvalidAction("The range is already as narrow as it gets")
         self._hinted[player] = _narrowed(self._question, self._answer, rng)
 
-    def _can_hint(self, player: str) -> bool:
+    def can_hint(self, player: str) -> bool:
         wide_enough = self._question.high - self._question.low > 1
         return wide_enough and player not in self._guesses and player not in self._hinted
 
@@ -168,8 +167,7 @@ class ClosestGuess:
             self._players,
             self._question_for(player),
             self._guesses.get(player),
-            hinted=player in self._hinted,
-            can_hint=self._can_hint(player),
+            full_question=self._question,
         )
 
 

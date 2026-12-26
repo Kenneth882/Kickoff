@@ -1,7 +1,8 @@
 """The shape every Minigame has, so the engine can run one without knowing its rules.
 
 A Minigame is set up for some Players, collects one choice from each, then
-resolves to a winner. Setting up differs from one Minigame to the next, so
+resolves to a winner. Before choosing, a Player may use a Hint, if the
+Minigame has a use for one. Setting up differs from one Minigame to the next, so
 it is each Minigame's own function; the rest is this interface.
 """
 
@@ -25,6 +26,9 @@ class Minigame(Protocol):
 
     def collect(self, player: str, choice: object) -> None:
         """Take one Player's choice. Raises InvalidAction, changing nothing, if it isn't valid."""
+
+    def can_hint(self, player: str) -> bool:
+        """Whether a Hint would do anything for this Player now. Holding one is checked elsewhere."""
 
     def give_hint(self, player: str, rng: random.Random) -> None:
         """Make it easier for one Player. Raises InvalidAction, changing nothing, if it can't."""

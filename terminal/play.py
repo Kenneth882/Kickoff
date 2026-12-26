@@ -94,8 +94,7 @@ def ask_guess(game: Game) -> int | None:
         view = game.view(YOU)
         assert view.contest
         question = view.contest.question
-        can_hint = view.contest.can_hint and "hint" in view.my_perks
-        hint_help = ", h to use a Hint" if can_hint else ""
+        hint_help = ", h to use a Hint" if view.can_hint else ""
         answer = input(
             f"Your guess ({question.low} to {question.high}, Enter to skip{hint_help}): "
         ).strip().lower()

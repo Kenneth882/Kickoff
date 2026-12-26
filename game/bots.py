@@ -34,8 +34,6 @@ _TYPICAL_ANSWERS: dict[QuestionFact, tuple[float, float]] = {
     "peak_value": (0.21, 0.19),
     "transfer_fee": (0.13, 0.14),
 }
-# After a Hint, the answer could be anywhere in the range.
-_HINTED_ANSWER = (0.5, 0.26)
 _BIG_CLUB_RATING = 86.5
 _BIG_CLUBS = {
     "AC Milan", "Arsenal", "FC Barcelona", "FC Bayern München", "Juventus", "Liverpool",
@@ -59,7 +57,7 @@ def choose_action(view: View, rng: random.Random) -> Action | None:
             return Peek(favourite)
         return Claim(favourite)
     if view.step == "contest" and view.contest and view.contest.my_guess is None:
-        if "hint" in view.my_perks and view.contest.can_hint and rng.random() < HINT_CHANCE:
+        if view.can_hint and rng.random() < HINT_CHANCE:
             return Hint()
         clues = _clues(view.board[view.contest.number - 1])
         return Guess(_guess(view.contest, clues, rng))
@@ -73,14 +71,15 @@ def _clues(place: BoardPlace) -> list[Clue]:
 
 def _guess(contest: ClosestGuessView, clues: Sequence[Clue], rng: random.Random) -> int:
     """A fan's guess: what the Clues suggest about his rating, or what's typical, give or take."""
-    question = contest.question
+    question = contest.full_question
     if question.fact == "overall":
         guess = rng.gauss(_expected_rating(clues), BOT_ERROR)
     else:
         width = question.high - question.low
-        typical, spread = _HINTED_ANSWER if contest.hinted else _TYPICAL_ANSWERS[question.fact]
+        typical, spread = _TYPICAL_ANSWERS[question.fact]
         guess = rng.gauss(question.low + typical * width, spread * width)
-    return min(max(round(guess), question.low), question.high)
+    # A Hint pulls the guess into the narrower range, which can only bring it nearer.
+    return min(max(round(guess), contest.question.low), contest.question.high)
 
 
 def _expected_rating(clues: Sequence[Clue]) -> float:

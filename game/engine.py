@@ -54,6 +54,7 @@ class View:
     board: tuple[BoardPlace, ...]
     my_claim: int | None
     my_perks: tuple[Perk, ...]
+    can_hint: bool  # whether this Player could use a Hint now
     contest: MinigameView | None  # this Player's Contest, during the contest step
     picks: dict[str, Footballer]  # this Round's, empty until the Reveal
     squads: dict[str, tuple[Footballer, ...]]
@@ -119,13 +120,11 @@ class Game:
             if contest is None:
                 raise InvalidAction("You aren't in a Contest")
             if isinstance(action, Hint):
-                self._check_holds(player, "hint")
-                contest.give_hint(player, self._rng)
-                self._perks[player].remove("hint")
-                return
-            contest.collect(player, action)
-            if all(c.everyone_has_chosen() for c in self._contests.values()):
-                self._resolve_contests()
+                self._hint(player, contest)
+            else:
+                contest.collect(player, action)
+                if all(c.everyone_has_chosen() for c in self._contests.values()):
+                    self._resolve_contests()
         else:
             raise InvalidAction("There is nothing to do until the next Round")
 
@@ -152,11 +151,19 @@ class Game:
         self._perks[player].remove("peek")
         self._peeked[player].setdefault(action.number, []).append(self._rng.choice(unseen))
 
-    def _unseen_clues(self, player: str, number: int) -> list[Clue]:
-        """The Clues this Player hasn't been shown about the Footballer at this number."""
+    def _hint(self, player: str, contest: Minigame) -> None:
+        self._check_holds(player, "hint")
+        contest.give_hint(player, self._rng)
+        self._perks[player].remove("hint")
+
+    def _seen_clues(self, player: str, number: int) -> list[Clue]:
+        """The Clues this Player has been shown about the Footballer at this number."""
         clue = self._clues[self._round][number - 1]
-        seen = [*self._peeked[player].get(number, []), *([clue] if clue else [])]
-        return unseen_clues(self._boards[self._round][number - 1], seen)
+        return [*([clue] if clue else []), *self._peeked[player].get(number, [])]
+
+    def _unseen_clues(self, player: str, number: int) -> list[Clue]:
+        footballer = self._boards[self._round][number - 1]
+        return unseen_clues(footballer, self._seen_clues(player, number))
 
     def time_up(self) -> None:
         """End the current step, applying the default for anyone who hasn't acted."""
@@ -196,6 +203,9 @@ class Game:
             ),
             my_claim=self._claims.get(player),
             my_perks=tuple(self._perks[player]),
+            can_hint=(
+                contest is not None and "hint" in self._perks[player] and contest.can_hint(player)
+            ),
             contest=contest.view(player) if contest else None,
             picks=dict(self._picks),
             squads={p: tuple(squad) for p, squad in self._squads.items()},
@@ -225,10 +235,7 @@ class Game:
             if len(claimants) == 1:
                 self._won[claimants[0]] = footballer
             elif claimants:
-                clue = self._clues[self._round][number - 1]
-                known = {clue.fact} if clue else set()
-                for player in claimants:
-                    known |= {peeked.fact for peeked in self._peeked[player].get(number, [])}
+                known = {clue.fact for p in claimants for clue in self._seen_clues(p, number)}
                 self._contests[number] = self._set_up_contest(
                     number, claimants, footballer, known, self._rng
                 )

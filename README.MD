@@ -51,7 +51,7 @@ A multiplayer soccer party draft game for the browser. 2–8 friends join a room
 
 - **The server owns the game.** Clients send only choices ("I claim footballer 2"). The server validates them and broadcasts the new state. Hidden names and ratings are never sent to the browser before the reveal.
 - **The room is a state machine:** lobby → claim → contest → reveal → steal → next round → tournament → awards.
-- **Minigames are plug-ins.** Each one implements three steps: set up, collect choices, resolve. Closest Guess and Penalty are the first, so auctions or Who Is He? can be added later without touching the room or timer code.
+- **Minigames are plug-ins.** Each one implements three steps: set up, collect choices, resolve. It also says what a Hint does in it, if anything. Closest Guess and Penalty are the first, so auctions or Who Is He? can be added later without touching the room or timer code.
 - **The game logic is a pure Python package** with no networking in it, so bots, tests and the server all use the same code.
 
 ### Planned layout

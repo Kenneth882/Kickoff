@@ -175,7 +175,7 @@ def test_hint_halves_the_range_around_the_true_answer_and_is_used_up():
         game.submit("Ana", Hint())
         view = game.view("Ana")
         narrowed = view.contest.question
-        assert view.contest.hinted
+        assert view.contest.full_question == full
         assert view.my_perks == ("peek",)
         assert view.step == "contest" and view.contest.my_guess is None  # she still has to guess
         assert full.low <= narrowed.low < narrowed.high <= full.high
@@ -229,7 +229,7 @@ def test_a_hint_that_is_not_allowed_is_not_used_up():
     assert_rejected(game, "Cai", Hint())  # not in a Contest
     assert_rejected(game, "Ana", Peek(1))
     game.submit("Ben", Guess(game.view("Ben").contest.question.low))
-    assert not game.view("Ben").contest.can_hint
+    assert not game.view("Ben").can_hint
     assert_rejected(game, "Ben", Hint())  # already guessed
 
 
@@ -240,7 +240,7 @@ def test_a_range_too_small_to_narrow_does_not_use_up_a_hint():
         for f in SAMPLE_POOL
     ]
     game = start_contest(pool=same)
-    assert not game.view("Ana").contest.can_hint
+    assert not game.view("Ana").can_hint
     assert_rejected(game, "Ana", Hint())
 
 
@@ -254,7 +254,7 @@ def test_only_one_hint_in_each_contest():
         for player in ("Ana", "Ben"):
             if game.view(player).my_perks.count("hint") == 2:
                 game.submit(player, Hint())
-                assert not game.view(player).contest.can_hint
+                assert not game.view(player).can_hint
                 assert_rejected(game, player, Hint())
                 tried += 1
     assert tried
@@ -346,3 +346,18 @@ def test_bots_learn_from_what_a_peek_shows():
     star, nobody = (sum(claimed[caps]) / len(claimed[caps]) for caps in (120, 2))
     assert len(claimed[120]) > 30 and len(claimed[2]) > 30
     assert star > nobody + 0.3
+
+
+def test_a_hint_never_makes_a_bots_guess_worse():
+    better = 0
+    for seed in range(300):
+        game = start_contest(seed, rounds_before=seed % 11)
+        without = choose_action(replace(game.view("Ana"), can_hint=False), random.Random(seed))
+        game.submit("Ana", Hint())
+        hinted = choose_action(replace(game.view("Ana"), can_hint=False), random.Random(seed))
+        fact = game.view("Ana").contest.question.fact
+        game.time_up()
+        answer = true_answer(place(game, "Ana", 2).footballer, fact)
+        assert abs(hinted.value - answer) <= abs(without.value - answer)
+        better += abs(hinted.value - answer) < abs(without.value - answer)
+    assert better > 50
