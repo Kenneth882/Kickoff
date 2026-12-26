@@ -50,6 +50,20 @@ def claim_all(game, claims):
         game.submit(player, Claim(number))
 
 
+def to_reveal(game):
+    """Let any Contests run out, so the Round moves on to the Reveal."""
+    if game.view("Ana").step == "contest":
+        game.time_up()
+    assert game.view("Ana").step == "reveal"
+
+
+def finish_round(game):
+    """Let the rest of the Round run out, to the next Round's Claims or the end."""
+    game.time_up()
+    while game.view("Ana").step not in ("claim", "finished"):
+        game.time_up()
+
+
 def revealed(game):
     """Board number -> Footballer, as shown at the Reveal."""
     return {place.number: place.footballer for place in game.view("Ana").board}
@@ -72,18 +86,17 @@ def test_unopposed_claims_succeed_once_everyone_has_claimed():
     assert picks(game) == {"Ana": board[2], "Ben": board[4], "Cai": board[1]}
 
 
-def test_contested_footballer_goes_to_a_random_claimant_and_losers_get_leftovers():
-    winners, leftovers = set(), set()
+def test_contested_footballer_goes_to_one_claimant_and_losers_get_leftovers():
+    leftovers = set()
     for seed in range(30):
         game = start(seed=seed)
         claim_all(game, {"Ana": 2, "Ben": 2, "Cai": 3})
+        to_reveal(game)
         board, got = revealed(game), picks(game)
         assert got["Cai"] == board[3]
         [winner] = [p for p in ("Ana", "Ben") if got[p] == board[2]]
         loser = "Ben" if winner == "Ana" else "Ana"
         leftovers.add(next(n for n, f in board.items() if f == got[loser]))
-        winners.add(winner)
-    assert winners == {"Ana", "Ben"}
     assert leftovers == {1, 4}
 
 
@@ -197,6 +210,8 @@ def test_views_hide_the_board_and_other_claims_until_the_reveal():
                 has_claimed = NAMES.index(player) < claims_made
                 assert view.my_claim == (2 if has_claimed else None)
             game.submit(NAMES[claims_made], Claim(2))
+        assert not any(place.footballer for place in game.view("Ana").board)  # the Contest
+        to_reveal(game)
         assert all(place.footballer for place in game.view("Ana").board)
         game.time_up()
 
@@ -231,7 +246,7 @@ def test_no_view_depends_on_who_is_on_the_board_before_the_reveal():
             for game in games:
                 game.submit(next_to_claim, Claim(2))
         for game in games:
-            game.time_up()
+            finish_round(game)
 
 
 def play_fixed_claims(seed):
@@ -239,8 +254,7 @@ def play_fixed_claims(seed):
     game = start(count=5, seed=seed)
     while game.view("Ana").step != "finished":
         claim_all(game, {"Ana": 1, "Ben": 1, "Cai": 3})
-        game.time_up()
-        game.time_up()
+        finish_round(game)
     return game.view("Ana")
 
 
@@ -254,11 +268,13 @@ def test_bots_play_whole_games_from_their_views_alone(count):
     for seed in range(20):
         game, rng = start(count, seed), random.Random(seed)
         while game.view("Ana").step != "finished":
-            for player in NAMES[:count]:
-                action = choose_action(game.view(player), rng)
-                assert action is not None
-                game.submit(player, action)
-            assert game.view("Ana").step == "reveal"
+            # Every Player acts in each step that needs them, until the Reveal.
+            while (step := game.view("Ana").step) != "reveal":
+                actions = {p: choose_action(game.view(p), rng) for p in NAMES[:count]}
+                needed = [p for p in NAMES[:count] if step == "claim" or game.view(p).contest]
+                assert [p for p, action in actions.items() if action] == needed
+                for player in needed:
+                    game.submit(player, actions[player])
             assert choose_action(game.view("Ana"), rng) is None
             game.time_up()
         assert_full_legal_squads(game, NAMES[:count])

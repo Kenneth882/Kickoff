@@ -1,0 +1,41 @@
+"""The shape every Minigame has, so the engine can run one without knowing its rules.
+
+A Minigame is set up for some Players, collects one choice from each, then
+resolves to a winner. Setting up differs from one Minigame to the next, so
+it is each Minigame's own function; the rest is this interface.
+"""
+
+import random
+from collections.abc import Callable, Collection
+from typing import Protocol
+
+from game.closest_guess import ClosestGuessView
+from game.footballer import Footballer
+
+# What a Player in a Minigame sees of it. A new Minigame adds its own view here.
+MinigameView = ClosestGuessView
+
+
+class Minigame(Protocol):
+    """One Minigame in progress. The engine runs it through these alone."""
+
+    @property
+    def players(self) -> tuple[str, ...]:
+        """Who is playing it, in seat order."""
+
+    def collect(self, player: str, choice: object) -> None:
+        """Take one Player's choice. Raises InvalidAction, changing nothing, if it isn't valid."""
+
+    def everyone_has_chosen(self) -> bool:
+        """Whether it can be resolved without waiting for time to run out."""
+
+    def resolve(self, rng: random.Random) -> str:
+        """The winner, even if nobody chose anything."""
+
+    def view(self, player: str) -> MinigameView:
+        """What one of its Players may know about it."""
+
+
+# Sets up a Contest from the Board number, its Players, the Footballer and the facts they
+# have been shown. The engine holds one of these, so it never knows which Minigame it runs.
+ContestSetUp = Callable[[int, tuple[str, ...], Footballer, Collection[str], random.Random], Minigame]

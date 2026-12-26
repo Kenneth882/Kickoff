@@ -5,16 +5,20 @@ This only shows views and submits actions. Every rule lives in game/engine.py.
 
 import argparse
 import random
+import time
 from collections.abc import Sequence
 
 from data.pool import load_pool
 from game.bots import choose_action
-from game.engine import MAX_PLAYERS, MIN_PLAYERS, Claim, Game, InvalidAction, View
+from game.closest_guess import Question
+from game.engine import MAX_PLAYERS, MIN_PLAYERS, Action, Claim, Game, Guess, InvalidAction, View
 from game.footballer import Footballer
 from game.sample_pool import SAMPLE_POOL
 
 YOU = "You"
 MYSTERY = "??? (Mystery Footballer)"
+# How long a Bot takes to answer in a Contest. The earlier of two equal guesses wins.
+BOT_THINKING_SECONDS = (2.0, 10.0)
 
 
 def describe(footballer: Footballer) -> str:
@@ -56,6 +60,42 @@ def submit_your_claim(game: Game) -> None:
             print("  Type a number from the Board.")
 
 
+def ask_guess(question: Question) -> int | None:
+    """Ask until you give a whole number in the range, or None if you skip."""
+    while answer := input(f"Your guess ({question.low} to {question.high}, Enter to skip): "):
+        try:
+            guess = int(answer.strip())
+        except ValueError:
+            print("  Type a whole number.")
+            continue
+        if question.low <= guess <= question.high:
+            return guess
+        print(f"  Guess from {question.low} to {question.high}.")
+    return None
+
+
+def play_contests(game: Game, bots: list[str], bot_rng: random.Random) -> None:
+    """Collect every guess, then submit them fastest first, as a server would receive them."""
+    answers: list[tuple[float, str, Action]] = []
+    for bot in bots:
+        if action := choose_action(game.view(bot), bot_rng):
+            answers.append((bot_rng.uniform(*BOT_THINKING_SECONDS), bot, action))
+    view = game.view(YOU)
+    if view.contest:
+        rivals = ", ".join(p for p in view.contest.players if p != YOU)
+        print(f"\nContest for number {view.contest.number} against {rivals}")
+        print(f"  {view.contest.question.text}")
+        started = time.monotonic()
+        if (guess := ask_guess(view.contest.question)) is not None:
+            answers.append((time.monotonic() - started, YOU, Guess(guess)))
+    else:
+        print("\nOther Players are settling a Contest.")
+    for _, player, action in sorted(answers, key=lambda answer: answer[0]):
+        game.submit(player, action)
+    if game.view(YOU).step == "contest":  # someone skipped
+        game.time_up()
+
+
 def play(bots: list[str], pool: Sequence[Footballer], seed: int) -> None:
     game = Game.start([YOU, *bots], pool, seed)
     # Separate from the engine's generator, so Bots can't affect its randomness.
@@ -71,6 +111,8 @@ def play(bots: list[str], pool: Sequence[Footballer], seed: int) -> None:
             submit_your_claim(game)
             if game.view(YOU).step == "claim":  # you skipped
                 game.time_up()
+        elif view.step == "contest":
+            play_contests(game, bots, bot_rng)
         else:
             show_reveal(view)
             input("Press Enter to continue ")
