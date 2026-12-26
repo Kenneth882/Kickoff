@@ -7,7 +7,7 @@ A multiplayer soccer party draft game for the browser. 2–8 friends join a room
 ## How a game works
 
 1. **Lobby:** the host creates a room and shares a 4-letter code. Others join with a nickname. No account is needed.
-2. **Draft (11 rounds):** each round fills one position in a 4-3-3. Everyone sees the same board of footballers, with names and ratings hidden behind one clue each, and secretly claims one. If several players claim the same footballer, they play a minigame for him, and the losers get a random leftover.
+2. **Draft (11 rounds):** each round fills one position in a 4-3-3. Everyone sees the same board of footballers, with names and ratings hidden behind one clue each, and secretly claims one. If several players claim the same footballer, they play a minigame for him, and the losers get a random leftover and a random perk.
 3. **Steals:** each player has one steal per game, used after a round's reveal to try to swap their pick for someone else's. A penalty shootout kick decides it.
 4. **Tournament:** squads play a simulated round-robin, shown live one matchday at a time.
 5. **Awards:** final table, a winner, and an AI pundit's grade and roast for every squad.
@@ -19,7 +19,7 @@ A multiplayer soccer party draft game for the browser. 2–8 friends join a room
 - Rooms by code for 2–8 players, with the host controlling start and rematch
 - Shared-board draft rounds with clues, secret claims and one steal per player
 - Two minigames: Closest Guess for contested claims, Penalty for steals
-- Two perks: Peek (a second clue) and Hint (a narrower guess)
+- Two perks: Peek (a second clue) and Hint (a narrower guess). Everyone starts with one of each and can hold three
 - Bots that fill empty seats, playing with only what a human can see
 - Match simulator driven by squad ratings
 - LLM-generated squad grades
@@ -51,7 +51,7 @@ A multiplayer soccer party draft game for the browser. 2–8 friends join a room
 
 - **The server owns the game.** Clients send only choices ("I claim footballer 2"). The server validates them and broadcasts the new state. Hidden names and ratings are never sent to the browser before the reveal.
 - **The room is a state machine:** lobby → claim → contest → reveal → steal → next round → tournament → awards.
-- **Minigames are plug-ins.** Each one implements three steps: set up, collect choices, resolve. Closest Guess and Penalty are the first, so auctions or Who Is He? can be added later without touching the room or timer code.
+- **Minigames are plug-ins.** Each one implements three steps: set up, collect choices, resolve. It also says what a Hint does in it, if anything. Closest Guess and Penalty are the first, so auctions or Who Is He? can be added later without touching the room or timer code.
 - **The game logic is a pure Python package** with no networking in it, so bots, tests and the server all use the same code.
 
 ### Planned layout

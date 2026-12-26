@@ -3,12 +3,13 @@
 The nearest guess wins, and the earlier of two equally near ones. The question
 is about a fact nobody in the Contest has been shown, and comes with the range
 of that fact across the whole Pool, so the true answer is always inside it.
+A Hint gives one Player a range half as wide, with the answer still inside.
 """
 
 import math
 import random
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal, get_args
 
 from game.actions import Guess, InvalidAction
@@ -47,8 +48,9 @@ class ClosestGuessView:
 
     number: int  # the contested Footballer's place on the Board
     players: tuple[str, ...]
-    question: Question
+    question: Question  # with this Player's own range, narrower after a Hint
     my_guess: int | None
+    full_question: Question  # with the range everyone started from
 
 
 def contest_set_up(
@@ -56,14 +58,14 @@ def contest_set_up(
 ) -> Callable[[int, tuple[str, ...], Footballer, Collection[str], random.Random], "ClosestGuess"]:
     """How to set up a Contest in a Game with this Pool, so the engine never sees the ranges.
 
-    Raises ValueError if some Footballer's Clue could leave nothing to ask about him,
+    Raises ValueError if Clues and Peeks could leave nothing to ask about some Footballer,
     so that a Game fails before it starts and never in the middle.
     """
     ranges = _question_ranges(pool)
     for footballer in pool:
-        for clue_fact in get_args(Fact):  # whichever one his Clue shows
-            if not _askable(footballer, {clue_fact}, ranges):
-                raise ValueError(f"A Clue could leave no question to ask about {footballer.name}")
+        # The worst case: between them, the Players in a Contest have seen every Clue.
+        if not _askable(footballer, get_args(Fact), ranges):
+            raise ValueError(f"Clues could leave no question to ask about {footballer.name}")
 
     def set_up(
         number: int,
@@ -98,6 +100,7 @@ class ClosestGuess:
         self._question = question
         self._answer = answer
         self._guesses: dict[str, int] = {}  # in the order they came
+        self._hinted: dict[str, Question] = {}  # the narrower question, by Player
 
     @classmethod
     def set_up(
@@ -110,7 +113,7 @@ class ClosestGuess:
         rng: random.Random,
     ) -> "ClosestGuess":
         """A Contest about something true of him that none of its Players has been shown."""
-        # Never empty: contest_set_up checked that no Clue could use up every question.
+        # Never empty: contest_set_up checked that Clues can't use up every question.
         fact = rng.choice(_askable(footballer, known_facts, ranges))
         low, high = ranges[fact]
         answer = _answer(footballer, fact)
@@ -128,11 +131,26 @@ class ClosestGuess:
             raise InvalidAction("You aren't in this Contest")
         if player in self._guesses:
             raise InvalidAction("You have already guessed")
-        if not self._question.low <= choice.value <= self._question.high:
-            raise InvalidAction(
-                f"Guess from {self._question.low} to {self._question.high}"
-            )
+        question = self._question_for(player)
+        if not question.low <= choice.value <= question.high:
+            raise InvalidAction(f"Guess from {question.low} to {question.high}")
         self._guesses[player] = choice.value
+
+    def give_hint(self, player: str, rng: random.Random) -> None:
+        if player in self._guesses:
+            raise InvalidAction("You have already guessed")
+        if player in self._hinted:
+            raise InvalidAction("You have already used a Hint in this Contest")
+        if not self.can_hint(player):
+            raise InvalidAction("The range is already as narrow as it gets")
+        self._hinted[player] = _narrowed(self._question, self._answer, rng)
+
+    def can_hint(self, player: str) -> bool:
+        wide_enough = self._question.high - self._question.low > 1
+        return wide_enough and player not in self._guesses and player not in self._hinted
+
+    def _question_for(self, player: str) -> Question:
+        return self._hinted.get(player, self._question)
 
     def everyone_has_chosen(self) -> bool:
         return len(self._guesses) == len(self._players)
@@ -145,8 +163,24 @@ class ClosestGuess:
 
     def view(self, player: str) -> ClosestGuessView:
         return ClosestGuessView(
-            self._number, self._players, self._question, self._guesses.get(player)
+            self._number,
+            self._players,
+            self._question_for(player),
+            self._guesses.get(player),
+            full_question=self._question,
         )
+
+
+def _narrowed(question: Question, answer: float, rng: random.Random) -> Question:
+    """The same question with half the range, placed at random around the answer.
+
+    Centring it on the answer would give the answer away.
+    """
+    width = math.ceil((question.high - question.low) / 2)
+    lowest = max(question.low, math.ceil(answer) - width)
+    highest = min(question.high - width, math.floor(answer))
+    low = rng.randint(lowest, highest)
+    return replace(question, low=low, high=low + width)
 
 
 def _askable(

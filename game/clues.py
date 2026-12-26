@@ -3,7 +3,7 @@
 import random
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -77,6 +77,11 @@ def deal_clues(board: Sequence[Footballer], rng: random.Random) -> list[Clue | N
         wanted = [clue for clue in possible if (clue.fact in EASIER_FACTS) == want_easier]
         clues[place] = rng.choice(wanted or possible)
     return clues
+
+
+def unseen_clues(footballer: Footballer, seen: Collection[Clue]) -> list[Clue]:
+    """The Clues about him that would tell someone who has seen these something new."""
+    return [clue for clue in possible_clues(footballer) if clue not in seen]
 
 
 def _euros(amount: int) -> str:

@@ -1,15 +1,19 @@
 """Bots decide from a View, so they can only know what a human in their seat would."""
 
 import random
+from collections.abc import Sequence
 
-from game.closest_guess import Question, QuestionFact
+from game.closest_guess import ClosestGuessView, QuestionFact
 from game.clues import Clue, Fact
-from game.engine import Action, Claim, Guess, View
+from game.engine import Action, BoardPlace, Claim, Guess, Hint, Peek, View
 
 # What a Bot expects of a Footballer when his Clue says nothing about quality.
 TYPICAL_RATING = 84.0
 # How far a Bot's judgement is usually off, in rating points. Higher means more random Claims.
 BOT_ERROR = 2.0
+# How often a Bot uses a Perk when it could. Below 1, so that some are saved for later Rounds.
+PEEK_CHANCE = 0.3
+HINT_CHANCE = 0.5
 
 # For facts where more is better: the rating to expect at zero, and the gain for each one.
 # Rough fits to the real Pool.
@@ -38,37 +42,57 @@ _BIG_CLUBS = {
 
 
 def choose_action(view: View, rng: random.Random) -> Action | None:
-    """The Bot's next action, or None if there is nothing for it to do."""
+    """The Bot's next action, or None if there is nothing for it to do.
+
+    Using a Perk doesn't end its turn, so ask again until it has Claimed or guessed.
+    """
     if view.step == "claim" and view.my_claim is None:
         appeal = {
-            place.number: rng.gauss(_expected_rating(place.clue), BOT_ERROR)
+            place.number: rng.gauss(_expected_rating(_clues(place)), BOT_ERROR)
             for place in view.board
         }
-        return Claim(max(appeal, key=lambda number: appeal[number]))
+        favourite = max(appeal, key=lambda number: appeal[number])
+        # A Peek is a second look at the one it was about to Claim.
+        if view.board[favourite - 1].can_peek and rng.random() < PEEK_CHANCE:
+            return Peek(favourite)
+        return Claim(favourite)
     if view.step == "contest" and view.contest and view.contest.my_guess is None:
-        clue = view.board[view.contest.number - 1].clue
-        return Guess(_guess(view.contest.question, clue, rng))
+        if view.can_hint and rng.random() < HINT_CHANCE:
+            return Hint()
+        clues = _clues(view.board[view.contest.number - 1])
+        return Guess(_guess(view.contest, clues, rng))
     return None
 
 
-def _guess(question: Question, clue: Clue | None, rng: random.Random) -> int:
-    """A fan's guess: what the Clue suggests about his rating, or what's typical, give or take."""
+def _clues(place: BoardPlace) -> list[Clue]:
+    """Everything this Bot has been told about the Footballer here."""
+    return [*([place.clue] if place.clue else []), *place.peeked]
+
+
+def _guess(contest: ClosestGuessView, clues: Sequence[Clue], rng: random.Random) -> int:
+    """A fan's guess: what the Clues suggest about his rating, or what's typical, give or take."""
+    question = contest.full_question
     if question.fact == "overall":
-        guess = rng.gauss(_expected_rating(clue), BOT_ERROR)
+        guess = rng.gauss(_expected_rating(clues), BOT_ERROR)
     else:
         width = question.high - question.low
         typical, spread = _TYPICAL_ANSWERS[question.fact]
         guess = rng.gauss(question.low + typical * width, spread * width)
-    return min(max(round(guess), question.low), question.high)
+    # A Hint pulls the guess into the narrower range, which can only bring it nearer.
+    return min(max(round(guess), contest.question.low), contest.question.high)
 
 
-def _expected_rating(clue: Clue | None) -> float:
-    """How good a fan would guess he is. The Mystery Footballer could be anyone."""
-    if clue is None:
-        return TYPICAL_RATING
+def _expected_rating(clues: Sequence[Clue]) -> float:
+    """How good a fan would guess he is. With no telling Clue, he could be anyone."""
+    ratings = [rating for clue in clues if (rating := _suggested_rating(clue)) is not None]
+    return sum(ratings) / len(ratings) if ratings else TYPICAL_RATING
+
+
+def _suggested_rating(clue: Clue) -> float | None:
+    """The rating this Clue points to, or None if it says nothing about quality."""
     if clue.fact == "club" and clue.value in _BIG_CLUBS:
         return _BIG_CLUB_RATING
     if clue.fact in _TRENDS and isinstance(clue.value, int):
         at_zero, gain = _TRENDS[clue.fact]
         return at_zero + gain * clue.value
-    return TYPICAL_RATING
+    return None
