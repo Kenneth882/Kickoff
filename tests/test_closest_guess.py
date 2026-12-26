@@ -250,7 +250,9 @@ def test_bots_guess_well_enough_to_win_some_contests_and_lose_others():
         off = (question.high - question.low) // 3
         ben = round(answer) + off if answer + off <= question.high else round(answer) - off
         game.submit("Ben", Guess(ben))
-        game.submit("Ana", choose_action(game.view("Ana"), random.Random(seed)))
+        rng = random.Random(seed)
+        while game.view("Ana").step == "contest":  # it may use a Hint first
+            game.submit("Ana", choose_action(game.view("Ana"), rng))
         bot_wins += pick_of(game, "Ana") == contested(game, 2)
         contests += 1
     # Loose, because Bots expect answers spread like the real Pool's, not this made-up one's.

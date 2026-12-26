@@ -1,6 +1,10 @@
 """What a Player can submit to the engine, and the error for one it won't take."""
 
 from dataclasses import dataclass
+from typing import Literal
+
+Perk = Literal["peek", "hint"]
+PERKS: tuple[Perk, ...] = ("peek", "hint")
 
 
 class InvalidAction(ValueError):
@@ -21,4 +25,16 @@ class Guess:
     value: int
 
 
-Action = Claim | Guess
+@dataclass(frozen=True)
+class Peek:
+    """The action of using a Peek on one Footballer by his number on the Board."""
+
+    number: int
+
+
+@dataclass(frozen=True)
+class Hint:
+    """The action of using a Hint in this Player's Contest."""
+
+
+Action = Claim | Guess | Peek | Hint

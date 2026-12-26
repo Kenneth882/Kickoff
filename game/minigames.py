@@ -26,6 +26,9 @@ class Minigame(Protocol):
     def collect(self, player: str, choice: object) -> None:
         """Take one Player's choice. Raises InvalidAction, changing nothing, if it isn't valid."""
 
+    def give_hint(self, player: str, rng: random.Random) -> None:
+        """Make it easier for one Player. Raises InvalidAction, changing nothing, if it can't."""
+
     def everyone_has_chosen(self) -> bool:
         """Whether it can be resolved without waiting for time to run out."""
 

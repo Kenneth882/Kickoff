@@ -10,10 +10,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from game.actions import Action, Claim, Guess, InvalidAction
+from game.actions import PERKS, Action, Claim, Guess, Hint, InvalidAction, Peek, Perk
 from game.boards import deal_boards
 from game.closest_guess import contest_set_up
-from game.clues import Clue, deal_clues, possible_clues
+from game.clues import Clue, deal_clues, possible_clues, unseen_clues
 from game.footballer import Footballer
 from game.minigames import ContestSetUp, Minigame, MinigameView
 
@@ -21,18 +21,24 @@ from game.minigames import ContestSetUp, Minigame, MinigameView
 POSITION_ORDER = ("GK", "LB", "CB", "CB", "RB", "CM", "CM", "CM", "LW", "RW", "ST")
 MIN_PLAYERS = 2
 MAX_PLAYERS = 8
+MAX_PERKS = 3
 
 Step = Literal["claim", "contest", "reveal", "finished"]
 
-__all__ = ["Action", "Claim", "Game", "Guess", "InvalidAction", "View"]
+__all__ = ["Action", "Claim", "Game", "Guess", "Hint", "InvalidAction", "Peek", "Perk", "View"]
 
 
 @dataclass(frozen=True)
 class BoardPlace:
-    """One numbered place on the Board. Who is there stays None until the Reveal."""
+    """One numbered place on the Board, as one Player sees it.
+
+    Who is there stays None until the Reveal.
+    """
 
     number: int
     clue: Clue | None  # None for the Mystery Footballer
+    peeked: tuple[Clue, ...]  # what this Player's own Peeks showed
+    can_peek: bool  # whether this Player could use a Peek here now
     footballer: Footballer | None
 
 
@@ -47,6 +53,7 @@ class View:
     position_order: tuple[str, ...]
     board: tuple[BoardPlace, ...]
     my_claim: int | None
+    my_perks: tuple[Perk, ...]
     contest: MinigameView | None  # this Player's Contest, during the contest step
     picks: dict[str, Footballer]  # this Round's, empty until the Reveal
     squads: dict[str, tuple[Footballer, ...]]
@@ -71,6 +78,9 @@ class Game:
         self._round = 0  # counts from 0 here, from 1 in views
         self._step: Step = "claim"
         self._claims: dict[str, int] = {}  # this Round's, by Player
+        self._perks: dict[str, list[Perk]] = {p: list(PERKS) for p in players}
+        # This Round's Peeks: the Clues each Player was shown, by Board number.
+        self._peeked: dict[str, dict[int, list[Clue]]] = {p: {} for p in players}
         self._won: dict[str, Footballer] = {}  # this Round's unopposed Claims, by Player
         self._contests: dict[int, Minigame] = {}  # this Round's, by Board number
         self._picks: dict[str, Footballer] = {}  # this Round's, by Player
@@ -100,11 +110,19 @@ class Game:
         # Check everything before changing anything, so a rejection has no effect.
         self._check_is_playing(player)
         if self._step == "claim":
-            self._claim(player, action)
+            if isinstance(action, Peek):
+                self._peek(player, action)
+            else:
+                self._claim(player, action)
         elif self._step == "contest":
             contest = self._contest_of(player)
             if contest is None:
                 raise InvalidAction("You aren't in a Contest")
+            if isinstance(action, Hint):
+                self._check_holds(player, "hint")
+                contest.give_hint(player, self._rng)
+                self._perks[player].remove("hint")
+                return
             contest.collect(player, action)
             if all(c.everyone_has_chosen() for c in self._contests.values()):
                 self._resolve_contests()
@@ -116,12 +134,29 @@ class Game:
             raise InvalidAction("Only a Claim counts now")
         if player in self._claims:
             raise InvalidAction("You have already Claimed this Round")
-        if action.number not in range(1, len(self._boards[self._round]) + 1):
-            raise InvalidAction("There is no such number on the Board")
+        self._check_is_on_board(action.number)
 
         self._claims[player] = action.number
         if len(self._claims) == len(self._players):
             self._resolve_claims()
+
+    def _peek(self, player: str, action: Peek) -> None:
+        if player in self._claims:
+            raise InvalidAction("You have already Claimed this Round")
+        self._check_holds(player, "peek")
+        self._check_is_on_board(action.number)
+        unseen = self._unseen_clues(player, action.number)
+        if not unseen:
+            raise InvalidAction("There is nothing more to learn about him")
+
+        self._perks[player].remove("peek")
+        self._peeked[player].setdefault(action.number, []).append(self._rng.choice(unseen))
+
+    def _unseen_clues(self, player: str, number: int) -> list[Clue]:
+        """The Clues this Player hasn't been shown about the Footballer at this number."""
+        clue = self._clues[self._round][number - 1]
+        seen = [*self._peeked[player].get(number, []), *([clue] if clue else [])]
+        return unseen_clues(self._boards[self._round][number - 1], seen)
 
     def time_up(self) -> None:
         """End the current step, applying the default for anyone who hasn't acted."""
@@ -138,6 +173,9 @@ class Game:
         self._check_is_playing(player)
         revealed = self._step not in ("claim", "contest")
         contest = self._contest_of(player)
+        may_peek = (
+            self._step == "claim" and player not in self._claims and "peek" in self._perks[player]
+        )
         return View(
             player=player,
             step=self._step,
@@ -145,12 +183,19 @@ class Game:
             position=POSITION_ORDER[self._round],
             position_order=POSITION_ORDER,
             board=tuple(
-                BoardPlace(number, clue, footballer if revealed else None)
+                BoardPlace(
+                    number,
+                    clue,
+                    peeked=tuple(self._peeked[player].get(number, [])),
+                    can_peek=may_peek and bool(self._unseen_clues(player, number)),
+                    footballer=footballer if revealed else None,
+                )
                 for number, (clue, footballer) in enumerate(
                     zip(self._clues[self._round], self._boards[self._round], strict=True), start=1
                 )
             ),
             my_claim=self._claims.get(player),
+            my_perks=tuple(self._perks[player]),
             contest=contest.view(player) if contest else None,
             picks=dict(self._picks),
             squads={p: tuple(squad) for p, squad in self._squads.items()},
@@ -163,6 +208,14 @@ class Game:
         if player not in self._players:
             raise InvalidAction(f"{player} is not in this Game")
 
+    def _check_is_on_board(self, number: int) -> None:
+        if number not in range(1, len(self._boards[self._round]) + 1):
+            raise InvalidAction("There is no such number on the Board")
+
+    def _check_holds(self, player: str, perk: Perk) -> None:
+        if perk not in self._perks[player]:
+            raise InvalidAction(f"You have no {perk.capitalize()} left")
+
     def _resolve_claims(self) -> None:
         """Give unopposed Claims their Footballer, then hold a Contest for each of the rest."""
         board = self._boards[self._round]
@@ -174,6 +227,8 @@ class Game:
             elif claimants:
                 clue = self._clues[self._round][number - 1]
                 known = {clue.fact} if clue else set()
+                for player in claimants:
+                    known |= {peeked.fact for peeked in self._peeked[player].get(number, [])}
                 self._contests[number] = self._set_up_contest(
                     number, claimants, footballer, known, self._rng
                 )
@@ -185,7 +240,11 @@ class Game:
     def _resolve_contests(self) -> None:
         board = self._boards[self._round]
         for number, contest in self._contests.items():  # in Board order
-            self._won[contest.resolve(self._rng)] = board[number - 1]
+            winner = contest.resolve(self._rng)
+            self._won[winner] = board[number - 1]
+            for player in contest.players:
+                if player != winner and len(self._perks[player]) < MAX_PERKS:
+                    self._perks[player].append(self._rng.choice(PERKS))
         self._contests = {}
         self._give_picks()
 
@@ -207,5 +266,6 @@ class Game:
         else:
             self._round += 1
             self._claims = {}
+            self._peeked = {p: {} for p in self._players}
             self._picks = {}
             self._step = "claim"

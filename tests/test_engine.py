@@ -6,11 +6,12 @@ from dataclasses import replace
 import pytest
 
 from game.bots import choose_action
-from game.engine import Claim, Game, InvalidAction
+from game.engine import Claim, Game, Hint, InvalidAction, Peek
 from game.footballer import Footballer, Transfer
 from game.sample_pool import SAMPLE_POOL
 
 NAMES = ["Ana", "Ben", "Cai", "Dee", "Eli", "Fay", "Gus", "Hal"]
+PERK_USES = (Peek, Hint)
 SPEC_ORDER = ["GK", "LB", "CB", "CB", "RB", "CM", "CM", "CM", "LW", "RW", "ST"]
 
 
@@ -270,11 +271,15 @@ def test_bots_play_whole_games_from_their_views_alone(count):
         while game.view("Ana").step != "finished":
             # Every Player acts in each step that needs them, until the Reveal.
             while (step := game.view("Ana").step) != "reveal":
-                actions = {p: choose_action(game.view(p), rng) for p in NAMES[:count]}
                 needed = [p for p in NAMES[:count] if step == "claim" or game.view(p).contest]
-                assert [p for p, action in actions.items() if action] == needed
-                for player in needed:
-                    game.submit(player, actions[player])
+                for player in NAMES[:count]:
+                    if player in needed:
+                        while isinstance(action := choose_action(game.view(player), rng), PERK_USES):
+                            game.submit(player, action)
+                        assert action
+                        game.submit(player, action)
+                    elif game.view(player).step == step:
+                        assert choose_action(game.view(player), rng) is None
             assert choose_action(game.view("Ana"), rng) is None
             game.time_up()
         assert_full_legal_squads(game, NAMES[:count])
@@ -395,24 +400,32 @@ def test_every_board_mixes_easier_and_harder_clues(count):
             assert abs(easier.count(True) - easier.count(False)) <= 1
 
 
+def bot_claim(game, player, rng):
+    """The number a Bot Claims, once it has used any Peeks it wants to."""
+    while isinstance(action := choose_action(game.view(player), rng), Peek):
+        game.submit(player, action)
+    return action.number
+
+
 def test_bots_usually_claim_the_most_promising_clue_but_not_always():
     claims = []
     # Everyone is a star or a nobody, and the Clue says which.
     pool = [replace(f, **{**UNKNOWN, "caps": 120 if f.id % 3 == 0 else 2}) for f in SAMPLE_POOL]
     for seed in range(1000):
-        view = start(seed=seed, pool=pool).view("Ana")
+        game = start(seed=seed, pool=pool)
+        view = game.view("Ana")
         caps = {p.number: p.clue.value for p in view.board if p.clue}
         # Only Boards with one promising Clue, so the rate is the Bot's and not the Board's.
         if list(caps.values()).count(120) == 1 and 2 in caps.values():
             # The Bot's own seed: sharing the Game's would tie its judgement to the deal.
-            claims.append(caps.get(choose_action(view, random.Random(-1 - seed)).number))
+            claims.append(caps.get(bot_claim(game, "Ana", random.Random(-1 - seed))))
     assert 0.6 < claims.count(120) / len(claims) < 0.95
 
 
 def test_bots_sometimes_gamble_on_the_mystery_footballer():
     gambles = 0
     for seed in range(300):
-        view = start(seed=seed).view("Ana")
-        number = choose_action(view, random.Random(seed)).number
-        gambles += view.board[number - 1].clue is None
+        game = start(seed=seed)
+        number = bot_claim(game, "Ana", random.Random(seed))
+        gambles += game.view("Ana").board[number - 1].clue is None
     assert 10 < gambles < 150
