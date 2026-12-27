@@ -27,6 +27,13 @@ def start(count=3, seed=1, pool=FULL_POOL):
     return Game.start(NAMES[:count], pool, seed)
 
 
+def finish_round(game):
+    """Let the rest of the Round run out, to the next Round's Claims or the end."""
+    game.time_up()
+    while game.view("Ana").step not in ("claim", "finished"):
+        game.time_up()
+
+
 def claim_all(game, claims):
     for player, number in claims.items():
         game.submit(player, Claim(number))
@@ -97,7 +104,7 @@ def test_a_peek_lasts_until_the_round_ends():
     game.submit("Ana", Peek(2))
     game.time_up()
     assert place(game, "Ana", 2).peeked
-    game.time_up()
+    finish_round(game)
     assert not any(p.peeked for p in game.view("Ana").board)
     assert game.view("Ana").my_perks == ("hint",)
 
@@ -148,8 +155,8 @@ CONTEST = {"Ana": 2, "Ben": 2, "Cai": 3}
 def start_contest(seed=1, pool=FULL_POOL, rounds_before=0):
     """A Contest between Ana and Ben, after some Rounds where nobody acted."""
     game = start(seed=seed, pool=pool)
-    for _ in range(2 * rounds_before):
-        game.time_up()
+    for _ in range(rounds_before):
+        finish_round(game)
     claim_all(game, CONTEST)
     return game
 
@@ -248,8 +255,7 @@ def test_only_one_hint_in_each_contest():
     tried = 0
     for seed in range(40):
         game = start_contest(seed)
-        game.time_up()
-        game.time_up()
+        finish_round(game)
         claim_all(game, CONTEST)
         for player in ("Ana", "Ben"):
             if game.view(player).my_perks.count("hint") == 2:

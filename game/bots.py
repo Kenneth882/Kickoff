@@ -3,9 +3,21 @@
 import random
 from collections.abc import Sequence
 
+from game.actions import DIRECTIONS
 from game.closest_guess import ClosestGuessView, QuestionFact
 from game.clues import Clue, Fact
-from game.engine import Action, BoardPlace, Claim, Guess, Hint, Peek, View
+from game.engine import (
+    Action,
+    Aim,
+    BoardPlace,
+    Claim,
+    Guess,
+    Hint,
+    Pass,
+    Peek,
+    Steal,
+    View,
+)
 
 # What a Bot expects of a Footballer when his Clue says nothing about quality.
 TYPICAL_RATING = 84.0
@@ -14,6 +26,8 @@ BOT_ERROR = 2.0
 # How often a Bot uses a Perk when it could. Below 1, so that some are saved for later Rounds.
 PEEK_CHANCE = 0.3
 HINT_CHANCE = 0.5
+# How many rating points better a Pick must be before a Bot spends its only Steal on it.
+MIN_STEAL_GAIN = 4
 
 # For facts where more is better: the rating to expect at zero, and the gain for each one.
 # Rough fits to the real Pool.
@@ -61,7 +75,18 @@ def choose_action(view: View, rng: random.Random) -> Action | None:
             return Hint()
         clues = _clues(view.board[view.contest.number - 1])
         return Guess(_guess(view.contest, clues, rng))
+    if view.step == "steal" and view.has_steal and view.my_steal is None:
+        return _steal_or_pass(view)
+    if view.penalty and view.penalty.my_direction is None:
+        return Aim(rng.choice(DIRECTIONS))
     return None
+
+
+def _steal_or_pass(view: View) -> Steal | Pass:
+    """Go for the best Pick of the Round, if it is worth the risk."""
+    best = max(view.picks, key=lambda player: view.picks[player].overall)
+    gain = view.picks[best].overall - view.picks[view.player].overall
+    return Steal(best) if gain >= MIN_STEAL_GAIN else Pass()
 
 
 def _clues(place: BoardPlace) -> list[Clue]:

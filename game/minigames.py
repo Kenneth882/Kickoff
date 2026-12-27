@@ -13,16 +13,16 @@ from typing import Protocol
 from game.closest_guess import ClosestGuessView
 from game.footballer import Footballer
 
-# What a Player in a Minigame sees of it. A new Minigame adds its own view here.
-MinigameView = ClosestGuessView
+# What a Player in a Contest sees of it. A new Minigame for Contests adds its own view here.
+ContestView = ClosestGuessView
 
 
-class Minigame(Protocol):
-    """One Minigame in progress. The engine runs it through these alone."""
+class Minigame[ViewT](Protocol):
+    """One Minigame in progress. ViewT is what its Players see of it."""
 
     @property
     def players(self) -> tuple[str, ...]:
-        """Who is playing it, in seat order."""
+        """Who is playing it."""
 
     def collect(self, player: str, choice: object) -> None:
         """Take one Player's choice. Raises InvalidAction, changing nothing, if it isn't valid."""
@@ -39,10 +39,12 @@ class Minigame(Protocol):
     def resolve(self, rng: random.Random) -> str:
         """The winner, even if nobody chose anything."""
 
-    def view(self, player: str) -> MinigameView:
+    def view(self, player: str) -> ViewT:
         """What one of its Players may know about it."""
 
 
 # Sets up a Contest from the Board number, its Players, the Footballer and the facts they
 # have been shown. The engine holds one of these, so it never knows which Minigame it runs.
-ContestSetUp = Callable[[int, tuple[str, ...], Footballer, Collection[str], random.Random], Minigame]
+ContestSetUp = Callable[
+    [int, tuple[str, ...], Footballer, Collection[str], random.Random], Minigame[ContestView]
+]

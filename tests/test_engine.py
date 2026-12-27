@@ -37,6 +37,8 @@ def test_game_where_nobody_acts_still_finishes(count):
         game.time_up()
         assert game.view("Ana").step == "reveal"
         game.time_up()
+        assert game.view("Ana").step == "steal"
+        game.time_up()
     assert game.view("Ana").step == "finished"
     assert positions == SPEC_ORDER
     assert_full_legal_squads(game, players)
@@ -197,7 +199,7 @@ def test_boards_have_one_spare_and_never_repeat_a_footballer(count):
         assert [place.number for place in game.view("Ana").board] == list(range(1, count + 2))
         game.time_up()
         seen += [f.id for f in revealed(game).values()]
-        game.time_up()
+        finish_round(game)
     assert len(seen) == len(set(seen)) == 11 * (count + 1)
 
 
@@ -214,7 +216,7 @@ def test_views_hide_the_board_and_other_claims_until_the_reveal():
         assert not any(place.footballer for place in game.view("Ana").board)  # the Contest
         to_reveal(game)
         assert all(place.footballer for place in game.view("Ana").board)
-        game.time_up()
+        finish_round(game)
 
 
 def test_a_view_is_the_same_whatever_the_others_claimed():
@@ -269,19 +271,24 @@ def test_bots_play_whole_games_from_their_views_alone(count):
     for seed in range(20):
         game, rng = start(count, seed), random.Random(seed)
         while game.view("Ana").step != "finished":
-            # Every Player acts in each step that needs them, until the Reveal.
-            while (step := game.view("Ana").step) != "reveal":
-                needed = [p for p in NAMES[:count] if step == "claim" or game.view(p).contest]
-                for player in NAMES[:count]:
-                    if player in needed:
-                        while isinstance(action := choose_action(game.view(player), rng), PERK_USES):
-                            game.submit(player, action)
-                        assert action
-                        game.submit(player, action)
-                    elif game.view(player).step == step:
-                        assert choose_action(game.view(player), rng) is None
-            assert choose_action(game.view("Ana"), rng) is None
-            game.time_up()
+            views = [game.view(player) for player in NAMES[:count]]
+            needed = [
+                v.player for v in views
+                if v.step == "claim" or v.contest or v.penalty
+                or (v.step == "steal" and v.has_steal)
+            ]
+            for view in views:
+                if view.player not in needed:
+                    assert choose_action(view, rng) is None
+            for player in needed:
+                while isinstance(action := choose_action(game.view(player), rng), PERK_USES):
+                    game.submit(player, action)
+                assert action
+                game.submit(player, action)
+            # Only the Reveal needs nobody. Every other step ends once the needed have acted.
+            assert bool(needed) == (views[0].step != "reveal")
+            if not needed:
+                game.time_up()
         assert_full_legal_squads(game, NAMES[:count])
 
 
@@ -292,7 +299,7 @@ def play_boards(count=3, seed=1, pool=SAMPLE_POOL):
         before = game.view("Ana")
         game.time_up()
         yield before, revealed(game)
-        game.time_up()
+        finish_round(game)
 
 
 @pytest.mark.parametrize("count", range(2, 9))
@@ -310,7 +317,7 @@ def test_all_players_see_the_same_clues_and_they_stay_at_the_reveal():
     game = start(count=4)
     while game.view("Ana").step != "finished":
         clues = [place.clue for place in game.view("Ana").board]
-        for _ in ("claim", "reveal"):
+        for _ in ("claim", "reveal", "steal"):
             for player in NAMES[:4]:
                 assert [place.clue for place in game.view(player).board] == clues
             game.time_up()
