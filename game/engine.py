@@ -166,12 +166,13 @@ class Game:
                     self._resolve_contests()
         elif self._step == "steal":
             self._choose_steal(player, action)
-        elif self._penalty:
+        elif self._step == "penalty":
+            assert self._penalty
             self._penalty.collect(player, action)
             if self._penalty.everyone_has_chosen():
                 self._resolve_penalty()
         else:
-            raise InvalidAction("There is nothing to do until the next Round")
+            raise InvalidAction("There is nothing to do right now")
 
     def _claim(self, player: str, action: Action) -> None:
         if not isinstance(action, Claim):

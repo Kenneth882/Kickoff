@@ -8,6 +8,7 @@ import random
 from dataclasses import dataclass
 
 from game.actions import DIRECTIONS, Aim, Direction, InvalidAction
+from game.minigames import Minigame
 
 
 @dataclass(frozen=True)
@@ -19,7 +20,7 @@ class PenaltyView:
     my_direction: Direction | None
 
 
-class Penalty:
+class Penalty(Minigame[PenaltyView]):
     """One Penalty in progress."""
 
     def __init__(self, thief: str, victim: str) -> None:
