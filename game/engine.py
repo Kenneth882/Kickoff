@@ -10,12 +10,26 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from game.actions import PERKS, Action, Claim, Guess, Hint, InvalidAction, Peek, Perk
+from game.actions import (
+    PERKS,
+    Action,
+    Aim,
+    Claim,
+    Direction,
+    Guess,
+    Hint,
+    InvalidAction,
+    Pass,
+    Peek,
+    Perk,
+    Steal,
+)
 from game.boards import deal_boards
 from game.closest_guess import contest_set_up
 from game.clues import Clue, deal_clues, possible_clues, unseen_clues
 from game.footballer import Footballer
-from game.minigames import ContestSetUp, Minigame, MinigameView
+from game.minigames import ContestSetUp, ContestView, Minigame
+from game.penalty import Penalty, PenaltyView
 
 # One Round for each Position of the 4-3-3, in drafting order.
 POSITION_ORDER = ("GK", "LB", "CB", "CB", "RB", "CM", "CM", "CM", "LW", "RW", "ST")
@@ -23,9 +37,12 @@ MIN_PLAYERS = 2
 MAX_PLAYERS = 8
 MAX_PERKS = 3
 
-Step = Literal["claim", "contest", "reveal", "finished"]
+Step = Literal["claim", "contest", "reveal", "steal", "penalty", "finished"]
 
-__all__ = ["Action", "Claim", "Game", "Guess", "Hint", "InvalidAction", "Peek", "Perk", "View"]
+__all__ = [
+    "Action", "Aim", "Claim", "Direction", "Game", "Guess", "Hint", "InvalidAction", "Pass",
+    "Peek", "Perk", "SettledSteal", "Steal", "View",
+]
 
 
 @dataclass(frozen=True)
@@ -43,6 +60,18 @@ class BoardPlace:
 
 
 @dataclass(frozen=True)
+class SettledSteal:
+    """How one Steal ended, which everyone may know."""
+
+    thief: str
+    victim: str
+    # Blocked means one of the two Picks had already moved, so there was no Penalty.
+    outcome: Literal["goal", "save", "blocked"]
+    shot: Direction | None = None  # None if blocked, like the dive
+    dive: Direction | None = None
+
+
+@dataclass(frozen=True)
 class View:
     """Everything one Player may know right now, and nothing more."""
 
@@ -55,7 +84,11 @@ class View:
     my_claim: int | None
     my_perks: tuple[Perk, ...]
     can_hint: bool  # whether this Player could use a Hint now
-    contest: MinigameView | None  # this Player's Contest, during the contest step
+    contest: ContestView | None  # this Player's Contest, during the contest step
+    has_steal: bool  # whether this Player still has their Steal
+    my_steal: Steal | Pass | None  # this Player's choice in this Round's Steal step
+    penalty: PenaltyView | None  # the Penalty in progress, if this Player is in it
+    steals: tuple[SettledSteal, ...]  # the latest, in order, kept until the next Reveal
     picks: dict[str, Footballer]  # this Round's, empty until the Reveal
     squads: dict[str, tuple[Footballer, ...]]
 
@@ -83,9 +116,15 @@ class Game:
         # This Round's Peeks: the Clues each Player was shown, by Board number.
         self._peeked: dict[str, dict[int, list[Clue]]] = {p: {} for p in players}
         self._won: dict[str, Footballer] = {}  # this Round's unopposed Claims, by Player
-        self._contests: dict[int, Minigame] = {}  # this Round's, by Board number
+        self._contests: dict[int, Minigame[ContestView]] = {}  # this Round's, by Board number
         self._picks: dict[str, Footballer] = {}  # this Round's, by Player
         self._squads: dict[str, list[Footballer]] = {p: [] for p in players}
+        self._have_steal = set(players)  # lasts the whole Game
+        self._steal_choices: dict[str, Steal | Pass] = {}  # this Round's, by Player
+        self._waiting_steals: list[tuple[str, str]] = []  # thief and victim, next one first
+        self._penalty: Penalty | None = None
+        self._moved: set[str] = set()  # whose Pick has been swapped this Round
+        self._settled_steals: list[SettledSteal] = []
 
     @classmethod
     def start(cls, players: Sequence[str], pool: Sequence[Footballer], seed: int) -> "Game":
@@ -125,6 +164,12 @@ class Game:
                 contest.collect(player, action)
                 if all(c.everyone_has_chosen() for c in self._contests.values()):
                     self._resolve_contests()
+        elif self._step == "steal":
+            self._choose_steal(player, action)
+        elif self._penalty:
+            self._penalty.collect(player, action)
+            if self._penalty.everyone_has_chosen():
+                self._resolve_penalty()
         else:
             raise InvalidAction("There is nothing to do until the next Round")
 
@@ -151,10 +196,26 @@ class Game:
         self._perks[player].remove("peek")
         self._peeked[player].setdefault(action.number, []).append(self._rng.choice(unseen))
 
-    def _hint(self, player: str, contest: Minigame) -> None:
+    def _hint(self, player: str, contest: Minigame[ContestView]) -> None:
         self._check_holds(player, "hint")
         contest.give_hint(player, self._rng)
         self._perks[player].remove("hint")
+
+    def _choose_steal(self, player: str, action: Action) -> None:
+        if not isinstance(action, Steal | Pass):
+            raise InvalidAction("Only a Steal or a pass counts now")
+        if player not in self._have_steal:
+            raise InvalidAction("You have already used your Steal")
+        if player in self._steal_choices:
+            raise InvalidAction("You have already chosen this Round")
+        if isinstance(action, Steal):
+            self._check_is_playing(action.victim)
+            if action.victim == player:
+                raise InvalidAction("You can't Steal from yourself")
+
+        self._steal_choices[player] = action
+        if self._steal_choices.keys() == self._have_steal:
+            self._resolve_steal_choices()
 
     def _seen_clues(self, player: str, number: int) -> list[Clue]:
         """The Clues this Player has been shown about the Footballer at this number."""
@@ -173,8 +234,15 @@ class Game:
             self._resolve_claims()
         elif self._step == "contest":
             self._resolve_contests()
+        elif self._step == "reveal":
+            if self._have_steal:
+                self._step = "steal"
+            else:
+                self._next_round()
+        elif self._step == "steal":
+            self._resolve_steal_choices()
         else:
-            self._next_round()
+            self._resolve_penalty()
 
     def view(self, player: str) -> View:
         self._check_is_playing(player)
@@ -207,11 +275,19 @@ class Game:
                 contest is not None and "hint" in self._perks[player] and contest.can_hint(player)
             ),
             contest=contest.view(player) if contest else None,
+            has_steal=player in self._have_steal,
+            my_steal=self._steal_choices.get(player),
+            penalty=(
+                self._penalty.view(player)
+                if self._penalty and player in self._penalty.players
+                else None
+            ),
+            steals=tuple(self._settled_steals),
             picks=dict(self._picks),
             squads={p: tuple(squad) for p, squad in self._squads.items()},
         )
 
-    def _contest_of(self, player: str) -> Minigame | None:
+    def _contest_of(self, player: str) -> Minigame[ContestView] | None:
         return next((c for c in self._contests.values() if player in c.players), None)
 
     def _check_is_playing(self, player: str) -> None:
@@ -265,7 +341,53 @@ class Game:
             self._picks[player] = pick
             self._squads[player].append(pick)
         self._won = {}
+        self._settled_steals = []
         self._step = "reveal"
+
+    def _resolve_steal_choices(self) -> None:
+        """Line up the Steals to be settled one at a time. No choice counts as a pass."""
+        self._waiting_steals = [
+            (thief, choice.victim)
+            for thief in sorted(self._players, key=self._squad_average)  # ties in seat order
+            if isinstance(choice := self._steal_choices.get(thief), Steal)
+        ]
+        self._next_steal()
+
+    def _next_steal(self) -> None:
+        """Hold the Penalty for the next Steal that isn't blocked, or end the Round."""
+        while self._waiting_steals:
+            thief, victim = self._waiting_steals.pop(0)
+            if self._moved.isdisjoint((thief, victim)):
+                self._penalty = Penalty(thief, victim)
+                self._step = "penalty"
+                return
+            self._settled_steals.append(SettledSteal(thief, victim, "blocked"))
+        self._next_round()
+
+    def _squad_average(self, player: str) -> float:
+        squad = self._squads[player]
+        return sum(f.overall for f in squad) / len(squad)
+
+    def _resolve_penalty(self) -> None:
+        penalty = self._penalty
+        assert penalty
+        thief, victim = penalty.thief, penalty.victim
+        is_goal = penalty.resolve(self._rng) == thief
+        if is_goal:
+            self._swap_picks(thief, victim)
+        self._have_steal.remove(thief)
+        self._settled_steals.append(
+            SettledSteal(thief, victim, "goal" if is_goal else "save", penalty.shot, penalty.dive)
+        )
+        self._penalty = None
+        self._next_steal()
+
+    def _swap_picks(self, thief: str, victim: str) -> None:
+        picks = self._picks
+        picks[thief], picks[victim] = picks[victim], picks[thief]
+        for player in (thief, victim):
+            self._squads[player][-1] = picks[player]
+            self._moved.add(player)
 
     def _next_round(self) -> None:
         if self._round + 1 == len(POSITION_ORDER):
@@ -275,4 +397,6 @@ class Game:
             self._claims = {}
             self._peeked = {p: {} for p in self._players}
             self._picks = {}
+            self._steal_choices = {}
+            self._moved = set()
             self._step = "claim"

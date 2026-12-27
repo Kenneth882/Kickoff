@@ -9,18 +9,24 @@ import time
 from collections.abc import Sequence
 
 from data.pool import load_pool
+from game.actions import DIRECTIONS
 from game.bots import choose_action
 from game.engine import (
     MAX_PLAYERS,
     MIN_PLAYERS,
     Action,
+    Aim,
     Claim,
+    Direction,
     Game,
     Guess,
     Hint,
     InvalidAction,
+    Pass,
     Peek,
     Perk,
+    SettledSteal,
+    Steal,
     View,
 )
 from game.footballer import Footballer
@@ -144,6 +150,76 @@ def play_contests(game: Game, bots: list[str], bot_rng: random.Random) -> None:
         print(f"\nYou lost the Contest, but earned a Perk: {describe_perks(earned)}")
 
 
+def ask_steal(view: View) -> Steal | Pass:
+    """Ask until you choose another Player by number, or pass."""
+    others = [player for player in view.squads if player != YOU]
+    print(f"\nYou can Steal once per Game. Your Pick: {describe(view.picks[YOU])}")
+    for number, player in enumerate(others, start=1):
+        print(f"  {number}. {player:<8} {describe(view.picks[player])}")
+    while True:
+        answer = input("Steal from a number (Enter to pass): ").strip()
+        if not answer:
+            return Pass()
+        if answer in map(str, range(1, len(others) + 1)):
+            return Steal(others[int(answer) - 1])
+        print(f"  Type a number from 1 to {len(others)}.")
+
+
+def ask_direction(view: View) -> Direction | None:
+    """Ask until you choose a direction, or None if you skip."""
+    assert view.penalty
+    if view.penalty.thief == YOU:
+        print(f"\nPenalty! You are shooting against {view.penalty.victim}.")
+    else:
+        print(f"\nPenalty! {view.penalty.thief} is trying to Steal your Pick. You are diving.")
+    while True:
+        answer = input("l, m or r for left, middle or right (Enter for random): ").strip().lower()
+        if not answer:
+            return None
+        for direction in DIRECTIONS:
+            if answer in (direction, direction[0]):
+                return direction
+        print("  Type l, m or r.")
+
+
+def show_steal(steal: SettledSteal, view: View) -> None:
+    print(f"\n{steal.thief} tried to Steal from {steal.victim}.")
+    if steal.outcome == "blocked":
+        print("  Blocked: one of their Picks had already moved. The Steal is kept.")
+        return
+    print(f"  Shot {steal.shot}, dived {steal.dive}: {steal.outcome}!")
+    if steal.outcome == "goal":
+        # Neither Pick can move again this Round, so these are still theirs.
+        for player in (steal.thief, steal.victim):
+            print(f"  {player} now: {describe(view.squads[player][-1])}")
+
+
+def play_steals(game: Game, bots: list[str], bot_rng: random.Random) -> None:
+    """Collect every choice, then play the Penalties one at a time."""
+    for bot in bots:
+        if action := choose_action(game.view(bot), bot_rng):
+            game.submit(bot, action)
+    # If you have no Steal left, the Bots' choices have already ended the step.
+    if game.view(YOU).step == "steal":
+        game.submit(YOU, ask_steal(game.view(YOU)))
+
+    while (view := game.view(YOU)).step == "penalty":
+        already_shown = len(view.steals)
+        # Everyone chooses before anything is submitted: the last choice starts the next Penalty.
+        aims = [(bot, choose_action(game.view(bot), bot_rng)) for bot in bots]
+        your_direction = ask_direction(view) if view.penalty else None
+        for bot, aim in aims:
+            if aim:
+                game.submit(bot, aim)
+        if your_direction:
+            game.submit(YOU, Aim(your_direction))
+        elif view.penalty:  # you skipped
+            game.time_up()
+        view = game.view(YOU)
+        for steal in view.steals[already_shown:]:
+            show_steal(steal, view)
+
+
 def play(bots: list[str], pool: Sequence[Footballer], seed: int) -> None:
     game = Game.start([YOU, *bots], pool, seed)
     # Separate from the engine's generator, so Bots can't affect its randomness.
@@ -161,6 +237,8 @@ def play(bots: list[str], pool: Sequence[Footballer], seed: int) -> None:
                 game.time_up()
         elif view.step == "contest":
             play_contests(game, bots, bot_rng)
+        elif view.step == "steal":
+            play_steals(game, bots, bot_rng)
         else:
             show_reveal(view)
             input("Press Enter to continue ")

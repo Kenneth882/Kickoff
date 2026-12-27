@@ -17,6 +17,13 @@ def start(count=3, seed=1, pool=SAMPLE_POOL):
     return Game.start(NAMES[:count], pool, seed)
 
 
+def finish_round(game):
+    """Let the rest of the Round run out, to the next Round's Claims or the end."""
+    game.time_up()
+    while game.view("Ana").step not in ("claim", "finished"):
+        game.time_up()
+
+
 def claim_all(game, claims):
     for player, number in claims.items():
         game.submit(player, Claim(number))
@@ -141,7 +148,7 @@ def test_questions_avoid_the_clue_and_the_answer_is_inside_the_range():
             assert clue is None or clue.fact != question.fact
             assert question.low <= answer <= question.high
             facts_asked.add(question.fact)
-            game.time_up()
+            finish_round(game)
     assert facts_asked == {
         "overall", "height", "birth_year", "caps", "international_goals", "peak_value",
         "transfer_fee",

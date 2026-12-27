@@ -71,7 +71,7 @@ _Avoid_: Choice, selection
 The moment in a Round when every Footballer on the Board is named and rated, and every Player's Pick is shown.
 
 **Steal**:
-A once-per-Game attempt to swap a Pick with another Player's Pick from the same Round, decided by a Penalty.
+A once-per-Game attempt to swap a Pick with another Player's Pick from the same Round, decided by a Penalty. It is blocked, and kept, if either Pick has already moved that Round.
 _Avoid_: Trade, swap
 
 **Perk**:
