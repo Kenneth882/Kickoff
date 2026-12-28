@@ -39,6 +39,8 @@ def test_game_where_nobody_acts_still_finishes(count):
         game.time_up()
         assert game.view("Ana").step == "steal"
         game.time_up()
+    while game.view("Ana").step == "matchday":
+        game.time_up()
     assert game.view("Ana").step == "finished"
     assert positions == SPEC_ORDER
     assert_full_legal_squads(game, players)
@@ -285,11 +287,12 @@ def test_bots_play_whole_games_from_their_views_alone(count):
                     game.submit(player, action)
                 assert action
                 game.submit(player, action)
-            # Only the Reveal needs nobody. Every other step ends once the needed have acted.
-            assert bool(needed) == (views[0].step != "reveal")
+            # These need nobody. Every other step ends once the needed have acted.
+            assert bool(needed) == (views[0].step not in ("reveal", "matchday"))
             if not needed:
                 game.time_up()
         assert_full_legal_squads(game, NAMES[:count])
+        assert game.view("Ana").tournament.winner in NAMES[:count]
 
 
 def play_boards(count=3, seed=1, pool=SAMPLE_POOL):

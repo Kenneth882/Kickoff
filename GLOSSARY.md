@@ -110,3 +110,15 @@ _Avoid_: Game
 **Tournament**:
 All the Matches played between the Squads in a Game.
 _Avoid_: League, season
+
+**Matchday**:
+One step of the Tournament, in which every Squad plays one Match, except that one sits out when the number of Players is odd.
+_Avoid_: Round (that is the draft)
+
+**Table**:
+The Squads in order of points, then goal difference, then goals scored, then a Shootout.
+_Avoid_: Standings, leaderboard
+
+**Shootout**:
+The random tiebreak between Squads still level in the Table after the last Matchday. Nobody plays it.
+_Avoid_: Penalty (that is the Minigame for Steals)
