@@ -306,7 +306,7 @@ def test_bots_use_perks_and_only_ones_they_may():
                     game.submit(player, action)  # raises if it isn't allowed
                     peeks += isinstance(action, Peek)
                     hints += isinstance(action, Hint)
-            if game.view("Ana").step == "reveal":
+            if game.view("Ana").step in ("reveal", "matchday"):
                 game.time_up()
     assert peeks > 40 and hints > 40
 
@@ -323,7 +323,7 @@ def test_bots_with_nothing_to_peek_at_or_no_perks_left_still_play():
             for player in NAMES[:3]:
                 while action := choose_action(game.view(player), rng):
                     game.submit(player, action)
-            if game.view("Ana").step == "reveal":
+            if game.view("Ana").step in ("reveal", "matchday"):
                 game.time_up()
 
 

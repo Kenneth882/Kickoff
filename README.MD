@@ -2,7 +2,7 @@
 
 A multiplayer soccer party draft game for the browser. 2–8 friends join a room by code, build squads by competing over mystery footballers, then watch their teams play a simulated tournament. A full game takes 10–15 minutes and works on phones.
 
-> **Status:** early. You can draft a Squad of real footballers in the terminal, claiming them from clues and stealing picks with a penalty. This README is also the project scope and roadmap.
+> **Status:** early. You can play a whole Game in the terminal: draft real footballers from clues, steal picks with a penalty, then watch your Squad play a simulated tournament. This README is also the project scope and roadmap.
 
 ## How a game works
 
@@ -138,8 +138,8 @@ If time runs short, perks are cut first, then the pundit.
 You need [uv](https://docs.astral.sh/uv/), which installs everything else.
 
 ```
-uv run python -m terminal.play --sample   # draft from a small made-up Pool
-uv run python -m terminal.play --bots 3   # draft real footballers against 1 to 7 Bots
+uv run python -m terminal.play --sample   # play with a small made-up Pool
+uv run python -m terminal.play --bots 3   # play with real footballers against 1 to 7 Bots
 uv run pytest                             # run the tests
 uv run mypy                               # check the types
 ```

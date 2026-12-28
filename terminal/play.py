@@ -1,4 +1,4 @@
-"""Draft a Squad against Bots: uv run python -m terminal.play --bots 3
+"""Play a Game against Bots: uv run python -m terminal.play --bots 3
 
 This only shows views and submits actions. Every rule lives in game/engine.py.
 """
@@ -27,6 +27,7 @@ from game.engine import (
     Perk,
     SettledSteal,
     Steal,
+    TournamentView,
     View,
 )
 from game.footballer import Footballer
@@ -220,6 +221,27 @@ def play_steals(game: Game, bots: list[str], bot_rng: random.Random) -> None:
             show_steal(steal, view)
 
 
+def show_matchday(tournament: TournamentView) -> None:
+    latest = tournament.matchdays[-1]
+    print(f"\nMatchday {len(tournament.matchdays)} of {tournament.total_matchdays}")
+    for result in latest.results:
+        (one, other), (goals, other_goals) = result.players, result.goals
+        print(f"  {one:>8} {goals}-{other_goals} {other}")
+    if latest.sits_out:
+        print(f"  Sitting out: {latest.sits_out}")
+
+
+def show_table(tournament: TournamentView) -> None:
+    print("\n               P  W  D  L  GF  GA  GD  Pts")
+    for place, row in enumerate(tournament.table, start=1):
+        print(
+            f"  {place}. {row.player:<8} {row.played:>2} {row.won:>2} {row.drawn:>2} {row.lost:>2}"
+            f" {row.goals_for:>3} {row.goals_against:>3} {row.goal_difference:>+3} {row.points:>4}"
+        )
+    for shootout in tournament.shootouts:
+        print(f"  Level, so decided by a Shootout: {', '.join(shootout)}")
+
+
 def play(bots: list[str], pool: Sequence[Footballer], seed: int) -> None:
     game = Game.start([YOU, *bots], pool, seed)
     # Separate from the engine's generator, so Bots can't affect its randomness.
@@ -239,17 +261,25 @@ def play(bots: list[str], pool: Sequence[Footballer], seed: int) -> None:
             play_contests(game, bots, bot_rng)
         elif view.step == "steal":
             play_steals(game, bots, bot_rng)
+        elif view.tournament:
+            show_matchday(view.tournament)
+            input("Press Enter to continue ")
+            game.time_up()
         else:
             show_reveal(view)
             input("Press Enter to continue ")
             game.time_up()
 
+    assert view.tournament
     print("\nFinal Squads")
-    show_squads(game.view(YOU))
+    show_squads(view)
+    print("\nFinal table")
+    show_table(view.tournament)
+    print(f"\nThe winner: {view.tournament.winner}!")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Draft a Squad against Bots.")
+    parser = argparse.ArgumentParser(description="Play a Game against Bots.")
     bot_counts = range(MIN_PLAYERS - 1, MAX_PLAYERS)
     parser.add_argument("--bots", type=int, default=3, choices=bot_counts, help="default: 3")
     parser.add_argument("--seed", type=int, help="replay a Game by its seed")

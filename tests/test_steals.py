@@ -166,7 +166,7 @@ def test_the_steal_step_is_skipped_once_nobody_has_one_left():
         for player in ("Ana", "Ben"):
             game.submit(player, Aim("left"))
     steps = []
-    while game.view("Ana").step != "finished":
+    while game.view("Ana").step != "matchday":
         steps.append(game.view("Ana").step)
         game.time_up()
     assert steps == ["claim", "reveal"] * 10
@@ -180,7 +180,7 @@ def test_a_pick_can_be_stolen_in_the_last_round():
     before = last_picks(game)
     choose(game, {"Ana": "Ben"})
     shoot(game, "Ana", "Ben", goal=True)
-    assert game.view("Ana").step == "finished"
+    assert game.view("Ana").step == "matchday"
     assert last_picks(game)["Ana"] == before["Ben"]
     assert game.view("Ana").picks == last_picks(game)
 

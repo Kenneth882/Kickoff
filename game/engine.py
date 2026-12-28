@@ -28,8 +28,16 @@ from game.boards import deal_boards
 from game.closest_guess import contest_set_up
 from game.clues import Clue, deal_clues, possible_clues, unseen_clues
 from game.footballer import Footballer
+from game.match import RATING_STRENGTH, simulate_match
 from game.minigames import ContestSetUp, ContestView, Minigame
 from game.penalty import Penalty, PenaltyView
+from game.tournament import (
+    MatchResult,
+    TableRow,
+    level_groups,
+    make_schedule,
+    make_table,
+)
 
 # One Round for each Position of the 4-3-3, in drafting order.
 POSITION_ORDER = ("GK", "LB", "CB", "CB", "RB", "CM", "CM", "CM", "LW", "RW", "ST")
@@ -37,11 +45,11 @@ MIN_PLAYERS = 2
 MAX_PLAYERS = 8
 MAX_PERKS = 3
 
-Step = Literal["claim", "contest", "reveal", "steal", "penalty", "finished"]
+Step = Literal["claim", "contest", "reveal", "steal", "penalty", "matchday", "finished"]
 
 __all__ = [
     "Action", "Aim", "Claim", "Direction", "Game", "Guess", "Hint", "InvalidAction", "Pass",
-    "Peek", "Perk", "SettledSteal", "Steal", "View",
+    "Peek", "Perk", "PlayedMatchday", "SettledSteal", "Steal", "TournamentView", "View",
 ]
 
 
@@ -72,6 +80,26 @@ class SettledSteal:
 
 
 @dataclass(frozen=True)
+class PlayedMatchday:
+    """One matchday's scores."""
+
+    results: tuple[MatchResult, ...]
+    sits_out: str | None  # one Squad when the number of Players is odd
+
+
+@dataclass(frozen=True)
+class TournamentView:
+    """The Tournament so far, which everyone sees alike."""
+
+    matchdays: tuple[PlayedMatchday, ...]  # the latest one last
+    total_matchdays: int
+    table: tuple[TableRow, ...]  # best Squad first
+    # Squads that finished level, in the order their shootout put them.
+    shootouts: tuple[tuple[str, ...], ...]
+    winner: str | None  # None until the Game is finished
+
+
+@dataclass(frozen=True)
 class View:
     """Everything one Player may know right now, and nothing more."""
 
@@ -91,6 +119,7 @@ class View:
     steals: tuple[SettledSteal, ...]  # the latest, in order, kept until the next Reveal
     picks: dict[str, Footballer]  # this Round's, empty until the Reveal
     squads: dict[str, tuple[Footballer, ...]]
+    tournament: TournamentView | None  # None during the draft
 
 
 class Game:
@@ -103,12 +132,14 @@ class Game:
         clues: list[list[Clue | None]],
         set_up_contest: ContestSetUp,
         rng: random.Random,
+        rating_strength: float,
     ) -> None:
         self._players = players
         self._boards = boards
         self._clues = clues  # in the same order as the Boards
         self._set_up_contest = set_up_contest
         self._rng = rng
+        self._rating_strength = rating_strength
         self._round = 0  # counts from 0 here, from 1 in views
         self._step: Step = "claim"
         self._claims: dict[str, int] = {}  # this Round's, by Player
@@ -125,10 +156,22 @@ class Game:
         self._penalty: Penalty | None = None
         self._moved: set[str] = set()  # whose Pick has been swapped this Round
         self._settled_steals: list[SettledSteal] = []
+        self._schedule = make_schedule(players)
+        self._matchdays: list[PlayedMatchday] = []  # only those played so far
+        self._shootouts: tuple[tuple[str, ...], ...] = ()
 
     @classmethod
-    def start(cls, players: Sequence[str], pool: Sequence[Footballer], seed: int) -> "Game":
-        """Begin a Game. Raises ValueError if it could not be played to the end."""
+    def start(
+        cls,
+        players: Sequence[str],
+        pool: Sequence[Footballer],
+        seed: int,
+        rating_strength: float = RATING_STRENGTH,
+    ) -> "Game":
+        """Begin a Game. Raises ValueError if it could not be played to the end.
+
+        The rating strength is how much better Squads are favoured in Matches.
+        """
         if not MIN_PLAYERS <= len(players) <= MAX_PLAYERS:
             raise ValueError(f"A Game needs {MIN_PLAYERS} to {MAX_PLAYERS} Players")
         if len(set(players)) != len(players):
@@ -143,7 +186,7 @@ class Game:
         rng = random.Random(seed)
         boards = deal_boards(pool, POSITION_ORDER, len(players) + 1, rng)
         clues = [deal_clues(board, rng) for board in boards]
-        return cls(tuple(players), boards, clues, set_up_contest, rng)
+        return cls(tuple(players), boards, clues, set_up_contest, rng, rating_strength)
 
     def submit(self, player: str, action: Action) -> None:
         """Take one Player's action. The step ends once everyone needed has acted."""
@@ -242,6 +285,11 @@ class Game:
                 self._next_round()
         elif self._step == "steal":
             self._resolve_steal_choices()
+        elif self._step == "matchday":
+            if len(self._matchdays) < len(self._schedule):
+                self._play_matchday()
+            else:
+                self._finish()
         else:
             self._resolve_penalty()
 
@@ -286,6 +334,7 @@ class Game:
             steals=tuple(self._settled_steals),
             picks=dict(self._picks),
             squads={p: tuple(squad) for p, squad in self._squads.items()},
+            tournament=self._tournament_view() if self._matchdays else None,
         )
 
     def _contest_of(self, player: str) -> Minigame[ContestView] | None:
@@ -392,7 +441,7 @@ class Game:
 
     def _next_round(self) -> None:
         if self._round + 1 == len(POSITION_ORDER):
-            self._step = "finished"
+            self._play_matchday()
         else:
             self._round += 1
             self._claims = {}
@@ -401,3 +450,44 @@ class Game:
             self._steal_choices = {}
             self._moved = set()
             self._step = "claim"
+
+    def _play_matchday(self) -> None:
+        """Play the next matchday's Matches. Later ones wait, so nobody can see them early."""
+        matchday = self._schedule[len(self._matchdays)]
+        results = tuple(
+            MatchResult(
+                (one, other),
+                simulate_match(
+                    self._squads[one],
+                    self._squads[other],
+                    POSITION_ORDER,
+                    self._rng,
+                    self._rating_strength,
+                ),
+            )
+            for one, other in matchday.pairs
+        )
+        self._matchdays.append(PlayedMatchday(results, matchday.sits_out))
+        self._step = "matchday"
+
+    def _finish(self) -> None:
+        """Hold a shootout for each group of level Squads, once, and end the Game."""
+        # Every order is equally likely: a shootout is luck, whatever the ratings.
+        self._shootouts = tuple(
+            tuple(self._rng.sample(group, len(group))) for group in level_groups(self._table())
+        )
+        self._step = "finished"
+
+    def _table(self) -> tuple[TableRow, ...]:
+        results = [result for matchday in self._matchdays for result in matchday.results]
+        return make_table(self._players, results, self._shootouts)
+
+    def _tournament_view(self) -> TournamentView:
+        table = self._table()
+        return TournamentView(
+            matchdays=tuple(self._matchdays),
+            total_matchdays=len(self._schedule),
+            table=table,
+            shootouts=self._shootouts,
+            winner=table[0].player if self._step == "finished" else None,
+        )
